@@ -146,6 +146,8 @@
     <script src="social.js?v=20261215d"></script>
     <script src="teachlog.js?v=20261215b"></script>
     <script src="auth.js?v=20261216b"></script>
+    <script src="viewas.js?v=20261216a"></script>
+    <script src="online.js?v=20261216a"></script>
     <script>
         // =========================================================================
         // 1. ค่าคงที่และโครงสร้างข้อมูลตั้งต้น (ป.จว. รุ่นที่ 1 - ภาคเรียนที่ 1/2569)
@@ -420,7 +422,7 @@
         let lastServerJson = '';
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-16b';
+        const REQUIRED_SERVER_VERSION = '2026-12-16e';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';
@@ -5370,7 +5372,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                         ${studentGroupBadges(st)}
                                         <span class="px-2.5 py-0.5 rounded-full bg-sage-100 text-sage-900 font-bold">${escapeHTML(st.type || '')}</span>
                                         ${role === 'admin' ? `<button type="button" onclick="openStudentGroupEditor('${idq}')" class="px-2.5 py-0.5 rounded-full bg-white border border-earth-800 text-earth-800 font-bold hover:bg-cream-100">✏️ กลุ่ม / หน้าที่</button>
-                                        <button type="button" onclick="openStudentProfileEditor('${idq}')" class="px-2.5 py-0.5 rounded-full bg-earth-800 text-white font-bold hover:bg-earth-700">✏️ แก้ไขข้อมูล</button>` : ''}
+                                        <button type="button" onclick="openStudentProfileEditor('${idq}')" class="px-2.5 py-0.5 rounded-full bg-earth-800 text-white font-bold hover:bg-earth-700">✏️ แก้ไขข้อมูล</button>
+                                        <button type="button" onclick="vasStart('${idq}')" title="ดูหน้าจอแบบที่นักศึกษาคนนี้เห็น (ดูอย่างเดียว)" class="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-700 text-amber-900 font-bold hover:bg-amber-100">👁 ดูในมุมมองนักศึกษา</button>` : ''}
                                     </div>
                                 </div>
                                 ${detail ? `<div class="pl-4">${(flags.personal && (st.province || st.education || st.profession)) ? `<div class="flex flex-wrap gap-1.5 pb-1">${st.province ? `<span class="px-2.5 py-0.5 rounded-full bg-white border border-cream-200 text-earth-800 font-semibold">${escapeHTML(st.province)}</span>` : ''}${(st.education || st.profession) ? `<span class="px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-900 font-semibold">${escapeHTML(st.education || '-')} • ${escapeHTML(st.profession || '-')}</span>` : ''}</div>` : ''}${detail}</div>` : ''}
@@ -5391,6 +5394,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             } else if (currentTab === 'admin_panel' && role === 'admin') {
                 tabContent = `
                 <div class="space-y-5">
+                    ${typeof olCardHtml === 'function' ? olCardHtml() : ''}
                     <div class="bg-white p-6 rounded-2xl border-2 border-sage-200 space-y-4 text-xs">
                         <div class="border-b border-cream-200 pb-3">
                             <h2 class="text-lg font-bold text-earth-800">การจัดการระบบ (Admin เท่านั้น)</h2>
