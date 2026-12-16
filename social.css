@@ -1,0 +1,26 @@
+/* โปรไฟล์ของฉัน · ของขวัญแห่งกัลยาณมิตร · กล่องข้อความแห่งการเกื้อกูล (15/12/2569) */
+.sf-ph { display: grid; place-items: center; overflow: hidden; flex: none; border-radius: 50%; background: #CDEBD6; color: #0F6148; width: 3.6rem; height: 3.6rem; border: 2px solid #DDBB6C; }
+.sf-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sf-ph.big { width: 7.5rem; height: 7.5rem; border-width: 3px; } .sf-ph.big .vp-i { width: 3.6rem; height: 3.6rem; }
+.vp-ava.sf-ph { width: 2.4rem; height: 2.4rem; }
+.vp-me > span { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
+.sf-bday { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1rem; margin: 1.1rem 0; padding: 1rem 1.2rem; border: 1px solid #F0D9A8; border-radius: 1.25rem; background: linear-gradient(100deg, #FFFAEC, #FDF0F1); color: #0F3F32; }
+.sf-bday > div { flex: 1 1 12rem; min-width: 0; line-height: 1.5; } .sf-bday b { display: block; font-size: 1.15rem; overflow-wrap: anywhere; } .sf-bday small { font-size: .9rem; color: #50695F; }
+.sf { color: #0F3F32; font-size: .95rem; display: grid; gap: 1rem; }
+.sf label.t { display: block; font-weight: 600; margin-bottom: .3rem; }
+.sf input[type=text], .sf select, .sf textarea { width: 100%; padding: .65rem .85rem; border: 1px solid #CFE5DA; border-radius: .8rem; background: #fff; font-size: 1rem; }
+.sf-top { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.3rem; } .sf-top > div { flex: 1 1 11rem; min-width: 0; } .sf-top b { font-size: 1.2rem; line-height: 1.5; display: block; overflow-wrap: anywhere; }
+.sf-o { display: inline-flex; align-items: center; gap: .4rem; margin: .4rem .4rem 0 0; padding: .45rem 1rem; border: 1px solid #0F6148; border-radius: 99px; color: #0F6148; background: #fff; font-weight: 500; cursor: pointer; } .sf-o:hover { background: #E8F4ED; } .sf-o.del { border-color: #C98080; color: #9B2C2C; }
+.sf-o:focus-within, .sf button:focus-visible { outline: 3px solid #DDBB6C; outline-offset: 2px; }
+.sf-sw { display: flex; align-items: center; gap: 1rem; padding: .8rem 1rem; border-radius: 1rem; background: #F1F7F4; cursor: pointer; } .sf-sw span { flex: 1; font-weight: 600; } .sf-sw small { display: block; font-weight: 400; color: #50695F; }
+.sf-sw input { appearance: none; -webkit-appearance: none; flex: none; width: 3rem; height: 1.7rem; border-radius: 99px; background: #A9B8B1; position: relative; cursor: pointer; transition: background .15s; } .sf-sw input::after { content: ''; position: absolute; top: .2rem; left: .2rem; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: #fff; transition: left .15s; }
+.sf-sw input:checked { background: #0F6148; } .sf-sw input:checked::after { left: 1.5rem; } .sf-sw input:focus-visible { outline: 3px solid #DDBB6C; outline-offset: 2px; } .sf-sw input:disabled { opacity: .5; cursor: not-allowed; }
+.sf-em { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; } .sf-em button { padding: .6rem .3rem; border: 2px solid transparent; border-radius: 1rem; background: #FFF6E3; line-height: 1.4; font-size: .85rem; } .sf-em button:nth-child(3n+2) { background: #E9F6EF; } .sf-em button:nth-child(3n) { background: #FDEBF0; }
+.sf-em i { display: block; font-style: normal; font-size: 2rem; line-height: 1.35; } .sf-em button[aria-pressed=true] { border-color: #0F6148; background: #fff; font-weight: 700; box-shadow: 0 3px 10px rgba(15,97,72,.18); }
+.sf-note { font-size: .88rem; color: #50695F; }
+.sf-msg { display: flex; gap: .9rem; padding: 1rem; border: 1px solid #CFE5DA; border-radius: 1.1rem; background: #FBFDFB; } .sf-msg > div { flex: 1; min-width: 0; line-height: 1.6; } .sf-msg p { white-space: pre-wrap; overflow-wrap: anywhere; } .sf-msg .e { font-size: 1.7rem; letter-spacing: .2rem; } .sf-msg button { color: #9B2C2C; text-decoration: underline; font-size: .85rem; }
+.sf-ph.mid { width: 5rem; height: 5rem; } .sf-ph.mid .vp-i { width: 2.4rem; height: 2.4rem; } .sf-msg { overflow-wrap: anywhere; }
+.sf-bday.teach { border-color: #CFE5DA; background: linear-gradient(100deg, #EDF8F2, #FFFBF0); }
+.sf-teach { display: grid; gap: .9rem; min-width: 0; padding: 1rem; border: 1px solid #CFE5DA; border-radius: 1.1rem; } .sf-teach legend { padding: 0 .5rem; font-weight: 700; }
+.sf-o[hidden] { display: none; } .sf-o input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+@media (max-width: 479px) { .sf-ph.big { width: 6rem; height: 6rem; } .sf-bday .vp-btn { width: 100%; } }
