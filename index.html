@@ -435,15 +435,30 @@
             const body = Object.assign({}, params, { action });
             if (serverToken && action !== 'lmsLogin' && action !== 'lmsPublic') body.token = serverToken;
             let res, d;
+            // 18b: คิวบันทึกเต็ม/เซิร์ฟเวอร์รับไม่ทันตอนเข้าพร้อมกันหลายคน → ลองใหม่เองแบบสุ่มเวลา (เฉพาะงานที่ทำซ้ำได้ปลอดภัย)
+            const attempt = params.__try || 0; delete body.__try;
+            const again = why => {
+                if (attempt >= 5) return null;
+                if (why === 'busy' ? /Upload/.test(action) : !['lmsPublic', 'lmsLogin', 'lmsLoad', 'lmsSave', 'lmsSetClassTimes', 'lmsOnlineCount'].includes(action)) return null;
+                if (why !== 'busy' && attempt >= 3) return null;
+                return new Promise(r => setTimeout(r, 800 + Math.random() * 2500 * (attempt + 1))).then(() => {
+                    if ((body.token || '') !== (action === 'lmsLogin' || action === 'lmsPublic' ? '' : serverToken)) throw new Error('บัญชีถูกเปลี่ยนระหว่างรอ');
+                    return lmsCall(action, Object.assign({}, params, { __try: attempt + 1 }));
+                });
+            };
             try {
                 // text/plain เพื่อเลี่ยง CORS preflight ที่ Apps Script ไม่รองรับ
                 res = await fetch(SERVER_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
             } catch (e) {
                 throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต');
             }
-            try { d = await res.json(); } catch (e) { throw new Error('เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง'); }
+            try { d = await res.json(); } catch (e) {
+                const r = again('bad'); if (r) return r;
+                throw new Error('เซิร์ฟเวอร์มีผู้ใช้งานพร้อมกันจำนวนมาก กรุณารอสักครู่แล้วลองใหม่');
+            }
             if (d.ok && ['lmsPublic', 'lmsLogin', 'lmsLoad'].includes(action)) serverVersion = String(d.version || '');
             if (!d.ok) {
+                if (/^ระบบกำลังบันทึกข้อมูลอื่น/.test(d.error || '')) { const r = again('busy'); if (r) return r; }
                 const err = new Error(d.error || 'เกิดข้อผิดพลาด');
                 err.auth = !!d.auth;
                 throw err;
@@ -566,7 +581,7 @@
                     setSyncBadge('error');
                     showToast('บันทึกลง Google Sheet ไม่สำเร็จ: ' + e.message, 'error');
                     clearTimeout(syncRetryTimer);
-                    syncRetryTimer = setTimeout(() => saveAppData(appData), 8000);
+                    syncRetryTimer = setTimeout(() => saveAppData(appData), 5000 + Math.random() * 6000);
                 }
             } finally {
                 syncInFlight = false;
@@ -1091,13 +1106,29 @@
             showToast(date > today ? 'ยังไม่ถึงวันเรียนของคาบนี้' : `เลยวันเรียนแล้ว กรุณาแจ้งอาจารย์ TA สังฆมิตตา หรือ Admin ให้ยืนยันเวลา${word}เรียน`, 'error');
             return false;
         }
+        // 18b: แจ้ง "เรียบร้อย" เมื่อลง Google Sheet จริงแล้วเท่านั้น
+        function confirmAfterSave(key, field, msg) {
+            showToast('กำลังบันทึกเวลา… กรุณาอย่าเพิ่งปิดหน้านี้', 'info');
+            const t0 = Date.now();
+            const timer = setInterval(() => {
+                const snap = syncSnapshot && syncSnapshot.attendance && syncSnapshot.attendance[key];
+                const now = (appData.attendance || {})[key] || {};
+                if (snap && now[field] && JSON.parse(snap)[field] === now[field]) { clearInterval(timer); showToast(msg); }
+                else if (Date.now() - t0 > 180000 || !currentSession) clearInterval(timer);
+            }, 400);
+        }
+        window.addEventListener('beforeunload', e => {
+            if (currentSession && !currentSession.viewAs && syncSnapshot && (syncInFlight || syncDiff(syncSnapshot, syncCollections(appData)))) { e.preventDefault(); e.returnValue = ''; }
+        });
         window.studentCheckIn = function(sesId) {
             if (!currentSession || !selfCheckAllowed(sesId, 'เข้า')) return;
             const key = `${currentSession.userId}_${sesId}`;
+            const had = (appData.attendance[key] || {}).checkInTime;
+            if (had) return showToast(`เช็กชื่อเข้าเรียนแล้วเวลา ${had} — ถ้าเลิกเรียนแล้วให้กด "เช็กชื่อออกเรียน"`, 'info');
             const nowStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
             appData.attendance[key] = { ...(appData.attendance[key] || {}), checkInTime: nowStr };
             saveAppData(appData);
-            showToast(`บันทึกเวลาเข้าเรียน (${nowStr}) เรียบร้อยแล้ว`);
+            confirmAfterSave(key, 'checkInTime', `บันทึกเวลาเข้าเรียน (${nowStr}) เรียบร้อยแล้ว`);
             renderApp();
         };
 
@@ -1107,7 +1138,7 @@
             const nowStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
             appData.attendance[key] = { ...(appData.attendance[key] || {}), checkOutTime: nowStr };
             saveAppData(appData);
-            showToast(`บันทึกเวลาออกเรียน (${nowStr}) เรียบร้อยแล้ว`);
+            confirmAfterSave(key, 'checkOutTime', `บันทึกเวลาออกเรียน (${nowStr}) เรียบร้อยแล้ว`);
             renderApp();
         };
 
@@ -5141,10 +5172,9 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 </div>`;
             } else if (currentTab === 'attendance') {
                 const sessions = appData.sessions || [];
-                if (!selectedAttendanceSessionId && sessions.length > 0) {
-                    selectedAttendanceSessionId = sessions[0].id;
-                }
-                const activeSes = sessions.find(s => s.id === selectedAttendanceSessionId) || sessions[0];
+                // 18b: ยังไม่ได้เลือกคาบ → คาบวันนี้ · ไม่มีคาบวันนี้ → คาบถัดไป · จบภาคแล้ว → คาบล่าสุด
+                const byDate = sessions.slice().sort((x, y) => String(x.date || '').localeCompare(String(y.date || '')));
+                const activeSes = sessions.find(s => s.id === selectedAttendanceSessionId) || byDate.find(s => String(s.date || '') >= getTodayISO()) || byDate[byDate.length - 1];
                 const attKey = `${currentSession.userId}_${activeSes?.id || ''}`;
                 const myAtt = appData.attendance[attKey] || {};
                 const statusBadge = evaluateAttendanceStatus(myAtt.checkInTime, myAtt.checkOutTime);
