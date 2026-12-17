@@ -146,7 +146,8 @@
     <script src="social.js?v=20261215d"></script>
     <script src="teachlog.js?v=20261215b"></script>
     <script src="auth.js?v=20261216b"></script>
-    <script src="viewas.js?v=20261216a"></script>
+    <script src="viewas.js?v=20261218a"></script>
+    <script src="admin18.js?v=20261218a"></script>
     <script src="online.js?v=20261217a"></script>
     <script src="practice4.js?v=20261217e"></script>
     <script>
@@ -421,9 +422,10 @@
         let syncAgain = false;
         let syncRetryTimer = null;
         let lastServerJson = '';
+        let lastDataVer = ''; // 18a: เลขรุ่นข้อมูลจากเซิร์ฟเวอร์ — รีเฟรชอัตโนมัติไม่ต้องโหลดใหม่ถ้าไม่มีอะไรเปลี่ยน
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-17e';
+        const REQUIRED_SERVER_VERSION = '2026-12-18a';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';
@@ -486,6 +488,7 @@
 
         function applyServerData(resp) {
             const data = (resp && resp.data) || {};
+            lastDataVer = (resp && resp.dataVer) || '';
             lastServerJson = JSON.stringify(data);
             sfSet(data.social); delete data.social;
             data.students = (data.students || []).map(s => enrichStudentProfile(s));
@@ -582,14 +585,18 @@
                 if (bd && !bd.classList.contains('hidden')) return;
             }
             if (syncDiff(syncSnapshot, syncCollections(appData))) return;
+            const tk = serverToken;
             try {
-                const d = await lmsCall('lmsLoad');
+                // 18a: ส่งเลขรุ่นข้อมูลเสมอ — ถ้าไม่มีอะไรเปลี่ยน เซิร์ฟเวอร์ตอบสั้น ๆ ไม่ต้องประกอบข้อมูลทั้งหมด
+                const d = await lmsCall('lmsLoad', lastDataVer ? { ifVer: lastDataVer } : {});
+                // 18a: สลับบัญชี/มุมมอง หรือมีการแก้ไขระหว่างรอ → ไม่ใช้คำตอบนี้ (กันข้อมูลข้ามบัญชีและกันทับงานที่พิมพ์)
+                if (serverToken !== tk || d.notModified || syncInFlight || syncDiff(syncSnapshot, syncCollections(appData))) return;
                 if (JSON.stringify(d.data) !== lastServerJson) {
                     applyServerData(d);
                     renderApp();
                 }
             } catch (e) {
-                if (e.auth) handleAuthExpired(e.message);
+                if (e.auth && serverToken === tk) handleAuthExpired(e.message);
             }
         }
         setInterval(() => refreshFromServer(false), 90000);
@@ -2953,6 +2960,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             if (ses && due) due.value = nextSessionDateAfter(teachSubject, ses.date) || '';
         };
         window.goTab = function(id) {
+            if (currentTab === 'review_center' && id !== currentTab && typeof rcGuardLeave === 'function' && !rcGuardLeave()) return;
+            if (id !== 'review_center') document.body.classList.remove('rc-quick');
             currentTab = id;
             renderApp();
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4458,6 +4467,9 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                     <span class="text-gray-500">${sub.submittedAt ? `ส่งล่าสุด ${new Date(sub.submittedAt).toLocaleString('th-TH')}` : ''}</span>
                                     <button type="submit" class="px-5 py-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white font-bold">${sent ? 'ส่งงานฉบับแก้ไข' : 'ส่งการบ้าน'}</button>
                                 </div>
+                                ${(() => { const rv = (appData.reviews || {})[`${uid}_rv_hw_${a.id}`]; if (!rv || rv.status !== 'returned' || !sent || String(sub.gradedAt || '') > String(rv.at || '')) return '';
+                                    return String(sub.submittedAt || '') > String(rv.at || '') ? `<div class="p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-950 font-semibold">🔵 ส่งงานฉบับแก้ไขแล้ว — รอตรวจอีกครั้ง</div>`
+                                        : `<div class="p-3 rounded-lg bg-orange-50 border border-orange-300 text-orange-950"><b>🟠 ส่งกลับแก้ไข</b>${rv.reason ? ' · เหตุผล: ' + escapeHTML(rv.reason) : ''}${rv.feedback ? '<br>' + escapeHTML(rv.feedback) : ''}<br><span class="text-xs">แก้ไขแล้วกด "ส่งงานฉบับแก้ไข"</span></div>`; })()}
                                 ${sub.feedback ? `<div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-950"><b>ข้อคิดเห็นจากอาจารย์${sub.gradedBy ? ` (${escapeHTML(sub.gradedBy)})` : ''}:</b> ${escapeHTML(sub.feedback)}</div>` : ''}
                                 ${sent ? `<div class="p-3 rounded-lg bg-cream-50 border border-cream-200 space-y-2">
                                     ${sub.teacherEmoji ? `<div class="flex flex-wrap items-center gap-2"><b class="text-earth-800">กำลังใจจากอาจารย์:</b> ${emojiShow(sub.teacherEmoji, sub.teacherEmojiBy)}</div>` : ''}
@@ -5053,6 +5065,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 const ti = navItems.findIndex(x => x.id === 'teaching');
                 if (ti > 0) navItems.unshift(navItems.splice(ti, 1)[0]);
             }
+            if (typeof rcNavItems === 'function') rcNavItems(role, navItems); // 18a: ศูนย์ตรวจงาน (Super Admin)
             if (currentTab !== 'replays' && !navItems.some(item => item.id === currentTab)) {
                 currentTab = 'overview';
             }
@@ -5228,6 +5241,11 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                             <button type="submit" class="px-6 py-3 rounded-xl bg-sage-600 hover:bg-sage-700 text-white font-bold transition">
                                 บันทึกการสะท้อนการเรียนรู้
                             </button>
+                            ${(() => { const rv = (appData.reviews || {})[`${currentSession.userId}_rv_rf_${activeSes?.id}`]; if (!rv || !reflectionHasContent(refl)) return '';
+                                const newer = String(refl.updatedAt || '') > String(rv.at || ''), fb = rv.feedback ? `<div class="whitespace-pre-wrap mt-1">${escapeHTML(rv.feedback)}</div>` : '';
+                                if (newer) return '<div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 font-semibold">🔵 ส่งแก้ไขแล้ว — รอตรวจอีกครั้ง</div>';
+                                return rv.status === 'returned' ? `<div class="p-3.5 rounded-xl bg-orange-50 border border-orange-300 text-orange-950"><b>🟠 ส่งกลับแก้ไข</b>${rv.reason ? ' · เหตุผล: ' + escapeHTML(rv.reason) : ''}${fb}</div>`
+                                    : `<div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950"><b>🟢 ตรวจแล้ว</b> · ${escapeHTML(rv.by || '')}${fb}</div>`; })()}
                             ${myAtt.reflectionComment ? `<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950"><b>Comment จากอาจารย์${myAtt.reflectionCommentBy ? ` (${escapeHTML(myAtt.reflectionCommentBy)})` : ''}:</b><div class="whitespace-pre-wrap mt-1">${escapeHTML(myAtt.reflectionComment)}</div></div>` : ''}
                         </form>
                         ` : ''}
@@ -5451,6 +5469,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 tabContent = renderMaterialsTab();
             } else if (currentTab === 'sangha' && role === 'student' && currentSession.sangha) {
                 tabContent = renderSanghaTab();
+            } else if (currentTab === 'review_center' && typeof rcRender === 'function' && rcIsSuper()) {
+                tabContent = rcRender();
             } else if (currentTab === 'admin_panel' && role === 'admin') {
                 tabContent = `
                 <div class="space-y-5">

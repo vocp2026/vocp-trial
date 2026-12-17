@@ -92,6 +92,8 @@ function pmFindItem(sid, type, id) {
     const st = (appData.practiceByUser || {})[sid] || {};
     return pmArr(type === 'r' ? st.retreats : type === 'd' ? st.daily30 : st.daily).find(x => String(x.id) === String(id)) || null;
 }
+// เวลาที่นักศึกษาแก้รายการล่าสุด (รวมการแนบหลักฐานใหม่) — ใช้ดูว่าส่งแก้ไขแล้วหรือยัง
+function pmEditedAt(x) { return [x && x.updatedAt, x && x.docAt, x && x.createdAt].map(v => String(v || '')).sort().pop(); }
 function pmHasEvidence(r) { return /^https:\/\/\S+$/i.test(String((r && r.docLink) || '').trim()); }
 window.pmConfirm = function (sid, type, id) {
     if (!pmCanReview()) return;
@@ -123,6 +125,13 @@ function pmConfirmBadgeHtml(sid, type, x) {
     const pill = (cls, t) => `<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold border ${cls}">${t}</span>`;
     if (s === 'ok') return pill('bg-emerald-50 text-emerald-900 border-emerald-300', `🟢 อนุมัติชั่วโมงแล้ว${c.by ? ' · ' + pmEsc(c.by) : ''}${c.at ? ' · ' + pmThaiTime(c.at) : ''}`);
     if (s === 'changed') return pill('bg-orange-50 text-orange-900 border-orange-300', '🟠 แก้ไขหลังอนุมัติ — รออนุมัติใหม่');
+    // 18a: ผลจากศูนย์ตรวจงาน (ส่งกลับแก้ไข / ไม่อนุมัติ / ส่งแก้ไขแล้ว)
+    const rv = (appData.reviews || {})[`${sid}_rv_${type}_${x.id}`];
+    if (rv && (rv.status === 'returned' || rv.status === 'rejected')) {
+        const why = (rv.reason ? ' · เหตุผล: ' + pmEsc(rv.reason) : '') + (rv.feedback ? ' · ' + pmEsc(rv.feedback) : '');
+        if (pmEditedAt(x) > String(rv.at || '') && (type !== 'r' || pmHasEvidence(x))) return pill('bg-blue-50 text-blue-900 border-blue-300', '🔵 ส่งแก้ไขแล้ว — รอตรวจอีกครั้ง');
+        return rv.status === 'returned' ? pill('bg-orange-50 text-orange-900 border-orange-300', '🟠 ส่งกลับแก้ไข' + why) : pill('bg-rose-50 text-rose-900 border-rose-300', '🔴 ไม่อนุมัติ' + why);
+    }
     if (type === 'r' && !pmHasEvidence(x)) return pill('bg-rose-50 text-rose-900 border-rose-300', '🔴 ยังไม่มีหลักฐาน — แนบหลักฐานเพื่อขออนุมัติ');
     return pill('bg-amber-50 text-amber-900 border-amber-300', '🟡 รอการอนุมัติจากอาจารย์');
 }

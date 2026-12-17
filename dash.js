@@ -88,11 +88,36 @@ function vpTasks() {
     const role = currentSession.role;
     if (role === 'student') {
         const hw = studentPendingHomework(currentSession.userId).length;
-        return [{ icon: 'clip', label: 'การบ้านรายวิชาที่ยังไม่ได้ส่ง', n: hw, go: "vpNav('homework')" },
+        // 18a: งานที่ถูกส่งกลับแก้ไข/ไม่อนุมัติ และยังไม่ได้ส่งฉบับแก้ไข
+        const uid = currentSession.userId, rvs = appData.reviews || {}, subs = appData.submissions || {};
+        let hwBack = 0, prBack = 0, rfBack = 0;
+        Object.keys(rvs).forEach(k => {
+            const m = k.match(/^(.+?)_rv_([a-z]+)_(.+)$/), rv = rvs[k];
+            if (!m || m[1] !== uid || !rv || (rv.status !== 'returned' && rv.status !== 'rejected')) return;
+            if (m[2] === 'hw') { const sb = subs[`${m[3]}_${uid}`] || {}; if (!(String(sb.submittedAt || '') > String(rv.at || '') || String(sb.gradedAt || '') > String(rv.at || ''))) hwBack++; }
+            else if (m[2] === 'rf') { const r = ((appData.attendance || {})[`${uid}_${m[3]}`] || {}).reflection; if (!(r && String(r.updatedAt || '') > String(rv.at || ''))) rfBack++; }
+            else if (m[2] === 'r' || m[2] === 'y' || m[2] === 'd') {
+                const st = (appData.practiceByUser || {})[uid] || {}, coll = { r: 'retreats', y: 'daily', d: 'daily30' }[m[2]];
+                const x = (Array.isArray(st[coll]) ? st[coll] : []).find(z => z && String(z.id) === m[3]);
+                if (x && !(pmEditedAt(x) > String(rv.at || '')) && !getPracticeCheck(uid, m[2], m[3])) prBack++;
+            }
+        });
+        return [{ icon: 'clip', label: '🟠 การบ้านที่ส่งกลับให้แก้ไข', n: hwBack, go: "vpNav('homework')" },
+            { icon: 'meditate', label: '🟠 บันทึกปฏิบัติธรรมที่ส่งกลับให้แก้ไข', n: prBack, go: "vpNav('practice_retreat')" },
+            { icon: 'pen', label: '🟠 Reflection ประจำคาบที่ส่งกลับให้แก้ไข', n: rfBack, go: "vpNav('attendance')" },
+            { icon: 'clip', label: 'การบ้านรายวิชาที่ยังไม่ได้ส่ง', n: hw, go: "vpNav('homework')" },
             { icon: 'chat', label: 'การบ้านฝึกให้การปรึกษา ชุดใหม่หรือขอให้ปรับ', n: csReady() ? csNavCount() : 0, go: "vpNav('counseling_log')" }];
     }
     const cs = { icon: 'bubble', tone: 'violet', label: 'บันทึกการปรึกษา', n: csReady() ? csNavCount() : 0, go: "vpGo('counsel')" };
+    if (typeof rcIsSuper === 'function' && rcIsSuper()) {
+        let n = 0; try { n = rcItems().filter(x => rcOpen(x.status)).length; } catch (e) {}
+        const rcT = { icon: 'doc', tone: 'coral', label: 'ศูนย์ตรวจงานและอนุมัติ (รอตรวจ)', n, go: "vpNav('review_center')" };
+        return canGrade() ? [rcT].concat(vpTasksStaff(cs)) : [rcT, cs];
+    }
     if (!canGrade()) return [cs];
+    return vpTasksStaff(cs);
+}
+function vpTasksStaff(cs) {
     return [{ icon: 'doc', tone: 'coral', label: 'ตรวจการบ้าน', n: vpPendingHomework().length, go: "vpGo('homework')" },
         { icon: 'pen', tone: 'gold', label: 'การสะท้อนรายคาบ', n: vpPendingReflections().length, go: "vpGo('reflections')" }, cs,
         { icon: 'meditate', tone: 'mint', label: 'บันทึกปฏิบัติธรรม', n: vpPendingPractice(), go: "vpGo('practice')" }];
