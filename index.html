@@ -142,12 +142,13 @@
 
     <!-- ต้นไม้แห่งการรับฟัง: ระบบฝึกให้การปรึกษา (เอกสาร 14/12/2569) -->
     <script src="counsel.js?v=20261214e"></script>
-    <script src="dash.js?v=20261215d"></script>
+    <script src="dash.js?v=20261217d"></script>
     <script src="social.js?v=20261215d"></script>
     <script src="teachlog.js?v=20261215b"></script>
     <script src="auth.js?v=20261216b"></script>
     <script src="viewas.js?v=20261216a"></script>
-    <script src="online.js?v=20261216a"></script>
+    <script src="online.js?v=20261217a"></script>
+    <script src="practice4.js?v=20261217e"></script>
     <script>
         // =========================================================================
         // 1. ค่าคงที่และโครงสร้างข้อมูลตั้งต้น (ป.จว. รุ่นที่ 1 - ภาคเรียนที่ 1/2569)
@@ -422,7 +423,7 @@
         let lastServerJson = '';
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-16e';
+        const REQUIRED_SERVER_VERSION = '2026-12-17e';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';
@@ -466,7 +467,8 @@
                 courseInfo: JSON.stringify(data.courseInfo || {}),
                 postAssessmentLocked: JSON.stringify({ value: !!data.postAssessmentLocked }),
                 counselConfig: JSON.stringify(data.counselConfig || null),
-                practiceLinks: JSON.stringify(data.practiceLinks || { forms: [], manual: { title: '', url: '' }, program28: { title: '', url: '' } })
+                practiceLinks: JSON.stringify(data.practiceLinks || { forms: [], manual: { title: '', url: '' }, program28: { title: '', url: '' } }),
+                practiceRules: JSON.stringify(data.practiceRules || { countDaily: true, reviewSubjects: ['จว 002'] })
             };
             return out;
         }
@@ -1172,8 +1174,9 @@
 
         window.saveSelfAssessmentEntry = function(event, phase) {
             event.preventDefault();
-            if (!currentSession) return;
-            const targetId = currentSession.role === 'student' ? currentSession.userId : (appData.students[0]?.id || '');
+            // แบบประเมินตนเองบันทึกได้เฉพาะนักศึกษาเจ้าของ (17.12.69 — เดิมบุคลากรกดบันทึกแล้วไปทับข้อมูลนักศึกษาคนแรก)
+            if (!currentSession || currentSession.role !== 'student' || currentSession.viewAs) return;
+            const targetId = currentSession.userId;
             if (!targetId) return;
             const q1 = Number(document.getElementById(`assess-${phase}-q1`)?.value || 3);
             const q2 = Number(document.getElementById(`assess-${phase}-q2`)?.value || 3);
@@ -1979,7 +1982,10 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                             <span class="text-gray-600">• ${escapeHTML(entry.place || '-')}</span>
                                         </div>
                                         <div class="font-bold text-sage-900">${escapeHTML(entry.activity)}</div>
-                                        ${entry.reflection ? `<div class="text-gray-700">สภาวธรรม: ${escapeHTML(entry.reflection)}</div>` : ''}
+                                        ${entry.reflection ? `<div class="text-gray-700">สภาวธรรม: ${escapeHTML(entry.reflection)}</div>` : practiceLockHtml(entry)}
+                                        <div class="flex flex-wrap items-center gap-2">${pmD30ShareControlsHtml(entry)}</div>
+                                        ${pmOverlapNoteHtml((pmLedger(currentSession.userId).info || {})[entry.id])}
+                                        ${((pmLedger(currentSession.userId).info || {})[entry.id] || {}).hold ? `<div>${pmConfirmBadgeHtml(currentSession.userId, 'd', entry)}</div>` : ''}
                                         ${currentSession && currentSession.role === 'student' ? (practiceCheckBadge(getPracticeCheck(currentSession.userId, 'd', entry.id), false) || '<div class="text-[11px] text-gray-500">⏳ รออาจารย์ตรวจ</div>') : ''}
                                     </div>
                                     <button type="button" onclick="removeDaily30PracticeEntry('${escapeHTML(entry.id)}')" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-semibold self-start sm:self-center shrink-0">
@@ -2092,17 +2098,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             });
         }
         function retreatMinutes(r) { return Math.max(0, Number(r.days) || 0) * PRACTICE_DAY_MIN + Math.max(0, Number(r.hours) || 0) * 60; }
-        function practiceTotals(sid) {
-            const st = (appData.practiceByUser || {})[sid] || {};
-            const retreats = Array.isArray(st.retreats) ? st.retreats : [];
-            const d30 = Array.isArray(st.daily30) ? st.daily30 : [];
-            const p1 = retreats.reduce((a, r) => a + retreatMinutes(r), 0);
-            const p2 = classPracticeRows(sid).reduce((a, x) => a + x.mins, 0);
-            const p3 = d30.reduce((a, x) => a + (Number(x.durationMinutes) || 0), 0);
-            const total = p1 + p2 + p3;
-            const target = PRACTICE_TARGET_DAYS * PRACTICE_DAY_MIN;
-            return { retreats, d30, p1, p2, p3, total, target, remain: Math.max(0, target - total) };
-        }
+        // ชั่วโมงสะสม 4 ส่วน: คำนวณใน practice4.js (นับเวลาที่ทับกันครั้งเดียว · ไม่นับฉบับร่าง)
+        function practiceTotals(sid) { return pmLedger(sid); }
         function fmtHM(mins) {
             mins = Math.round(Number(mins) || 0);
             const h = Math.floor(mins / 60), m = mins % 60;
@@ -2150,6 +2147,23 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             appData.practiceByUser[uid] = store;
             saveAppData(appData);
             showToast('บันทึกการปฏิบัติธรรมเรียบร้อยแล้ว');
+            renderApp();
+        };
+        // แนบ/แก้ลิงก์หลักฐานภายหลัง (ไม่กระทบการยืนยันชั่วโมง เพราะวันที่และจำนวนวันไม่เปลี่ยน)
+        window.saveRetreatDoc = function(id) {
+            if (currentSession?.role !== 'student' || currentSession.viewAs) return;
+            const v = (document.getElementById('rt-doc-' + id)?.value || '').trim();
+            if (v && !/^https:\/\//i.test(v)) return showToast('ลิงก์หลักฐานต้องขึ้นต้นด้วย https://', 'error');
+            const uid = currentSession.userId;
+            const cur0 = ((appData.practiceByUser[uid] || {}).retreats || []).find(r => r.id === id);
+            if (!v && cur0 && pmConfirmState(uid, 'r', cur0) === 'ok') return showToast('รายการนี้อนุมัติชั่วโมงแล้ว จึงลบหลักฐานไม่ได้ (แก้เป็นลิงก์ใหม่ได้)', 'error');
+            const store = Object.assign({}, appData.practiceByUser[uid] || {});
+            const at = new Date().toISOString();
+            // ประวัติการแนบ/แก้หลักฐาน (เก็บ 20 รายการล่าสุด)
+            store.retreats = (store.retreats || []).map(r => r.id === id ? Object.assign({}, r, { docLink: v, docAt: at, docHistory: (Array.isArray(r.docHistory) ? r.docHistory : []).concat([{ at, act: v ? (r.docLink ? 'แก้ลิงก์หลักฐาน' : 'แนบหลักฐาน') : 'ลบลิงก์หลักฐาน' }]).slice(-20) }) : r);
+            appData.practiceByUser[uid] = store;
+            saveAppData(appData);
+            showToast(v ? 'บันทึกลิงก์หลักฐานแล้ว' : 'ลบลิงก์หลักฐานแล้ว');
             renderApp();
         };
         window.removeRetreatEntry = function(id) {
@@ -2503,12 +2517,15 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                     <div class="text-center text-[10px] text-gray-500">ชั่วโมงสะสม</div>
                 </div>
                 <div class="p-4 rounded-2xl border text-center" style="${done ? 'background:#FFF8E1;border-color:#F2CF74;color:#7A5200' : 'background:#F1FBF7;border-color:#BDE6D6;color:#1B5544'}">${message}</div>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    ${card('<span class="text-2xl">🛕🌳</span>', 'วัดและต้นโพธิ์', 'ส่วนที่ 1 ปฏิบัติธรรมที่วิปัสสนาธุระและวัดอื่น ๆ', t.p1, `${t.retreats.length} รายการ`, 'background:#EEFAF5;border-color:#BDE6D6', 'background:#D3F2E6')}
-                    ${card('🧘', 'คนนั่งสมาธิ', 'ส่วนที่ 2 ปฏิบัติธรรมในชั้นเรียน', t.p2, `${classPracticeRows(sid).filter(x => x.mins > 0).length} คาบ`, 'background:#EFF8FE;border-color:#BFE0F5', 'background:#D6ECFA')}
-                    ${card('<span class="flex flex-col items-center"><span class="text-2xl leading-none">🌱</span><span class="text-2xl leading-none -mt-1">🤲</span></span>', 'ต้นอ่อนในอุ้งมือ', 'ส่วนที่ 3 วิปัสสนาในชีวิตประจำวัน', t.p3, `${t.d30.length} รอบ`, 'background:#FFFBEA;border-color:#F3E3A6', 'background:#FFF1C2')}
+                ${pmProgressHtml(t)}
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    ${card('<span class="text-2xl">🛕🌳</span>', 'วัดและต้นโพธิ์', 'ส่วนที่ 1 การปฏิบัติธรรม ณ สถานปฏิบัติธรรม', t.p1, `${t.retreats.length} รายการ${t.p1Pending ? ` · ⏳ รอยืนยัน ${fmtHM(t.p1Pending)}` : ''}`, 'background:#EEFAF5;border-color:#BDE6D6', 'background:#D3F2E6')}
+                    ${card('🧘', 'คนนั่งสมาธิ', 'ส่วนที่ 2 การปฏิบัติธรรมในชั้นเรียน', t.p2, `${classPracticeRows(sid).filter(x => x.mins > 0).length} คาบ`, 'background:#EFF8FE;border-color:#BFE0F5', 'background:#D6ECFA')}
+                    ${card('🌱', 'ต้นอ่อน', 'ส่วนที่ 3 การปฏิบัติธรรมประจำวัน', t.p3, `${t.daily.length} ช่วง${t.countDaily ? '' : ' · ไม่นับรวม'}${t.p3Pending ? ` · ⏳ รอตรวจ ${fmtHM(t.p3Pending)}` : ''}`, 'background:#F4FAEE;border-color:#CFE6B8', 'background:#E2F2D0')}
+                    ${card('🪷', 'ดอกบัว', 'ส่วนที่ 4 วิปัสสนาในชีวิตประจำวัน 30 วัน', t.p4, `${t.d30.length} รอบ${t.p4Pending ? ` · ⏳ รอตรวจ ${fmtHM(t.p4Pending)}` : ''}`, 'background:#FFFBEA;border-color:#F3E3A6', 'background:#FFF1C2')}
                 </div>
-                <p class="text-center text-[11px] text-gray-500">รวม 3 ส่วน ไม่น้อยกว่า ${PRACTICE_TARGET_DAYS} วัน (8 ชั่วโมง = 1 วัน) · ภาพดอกบัวแสดงเฉพาะชั่วโมงการฝึกที่บันทึกไว้ ไม่ได้บอกระดับการบรรลุธรรมหรือคุณภาพจิต</p>
+                ${t.overlaps.length || t.pending.length ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-center">${t.overlaps.length ? `⚠️ มีเวลาทับซ้อน ${t.overlaps.length} รายการ (หักแล้ว ${fmtHM(t.overlaps.reduce((a, x) => a + x.minutes, 0))} — นับเวลาที่ซ้ำครั้งเดียว)` : ''}${t.overlaps.length && t.pending.length ? ' · ' : ''}${t.pending.length ? `⏳ รอตรวจสอบ ${t.pending.length} รายการ` : ''}</div>` : ''}
+                <p class="text-center text-[11px] text-gray-500">ชั่วโมงสะสมนับเฉพาะที่ยืนยันแล้ว (ส่วนที่ 1 เมื่ออาจารย์ยืนยัน) · รวม 4 ส่วน${t.countDaily ? '' : ' (ส่วนที่ 3 ไม่นับรวม)'} ไม่น้อยกว่า ${PRACTICE_TARGET_DAYS} วัน (8 ชั่วโมง = 1 วัน) · เวลาที่ทับซ้อนนับครั้งเดียว · ฉบับร่างไม่นับ · ภาพดอกบัวแสดงเฉพาะชั่วโมงการฝึกที่บันทึกไว้ ไม่ได้บอกระดับการบรรลุธรรมหรือคุณภาพจิต</p>
             </div>`;
         }
         // ตำแหน่งแถบให้ตรงกับดอกบัวแต่ละระยะ (แต่ละระยะกว้างเท่ากัน)
@@ -2528,7 +2545,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             <div class="bg-white p-5 rounded-2xl border border-cream-200 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cream-200 pb-3">
                     <div>
-                        <h3 class="text-base font-bold text-earth-800">แนวทางการปฏิบัติธรรม 3 ส่วน รวมกันไม่น้อยกว่า 30 วัน</h3>
+                        <h3 class="text-base font-bold text-earth-800">แนวทางการปฏิบัติธรรม 4 ส่วน รวมกันไม่น้อยกว่า 30 วัน</h3>
                         <p class="text-gray-500">ตามเกณฑ์หลักสูตรประกาศนียบัตรการปรึกษาเชิงจิตวิทยาแนววิปัสสนาภาวนา (ป.จว.)</p>
                     </div>
                     ${isAdmin ? `<button type="button" onclick="practiceLinksEditing = !practiceLinksEditing; renderApp();" class="px-3 py-1.5 rounded-lg bg-earth-800 text-white font-semibold">${practiceLinksEditing ? 'ปิดการแก้ไข' : '✏️ ตั้งค่าลิงก์เอกสาร'}</button>` : ''}
@@ -2570,10 +2587,11 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cream-200 pb-3">
                     <div>
                         <span class="inline-block px-3 py-0.5 rounded-full bg-sage-100 text-sage-900 font-bold mb-1">ส่วนที่ 1</span>
-                        <h3 class="text-base font-bold text-earth-800">ปฏิบัติธรรมที่วิปัสสนาธุระและวัดอื่นๆ</h3>
+                        <h3 class="text-base font-bold text-earth-800">🛕 การปฏิบัติธรรม ณ สถานปฏิบัติธรรม</h3><div class="text-gray-500">Meditation Retreat · สถาบันวิปัสสนาธุระและวัดอื่น ๆ</div>
                     </div>
-                    <div class="px-3 py-1.5 rounded-xl bg-sage-50 border border-sage-200 font-bold text-sage-900">รวม ${fmtHM(t.p1)} (≈ ${fmtDays(t.p1)} วัน)</div>
+                    <div class="px-3 py-1.5 rounded-xl bg-sage-50 border border-sage-200 font-bold text-sage-900">อนุมัติแล้ว ${fmtHM(t.p1)} (≈ ${fmtDays(t.p1)} วัน)${t.p1Pending ? `<div class="text-[11px] font-semibold text-amber-800">⏳ รออนุมัติ ${fmtHM(t.p1Pending)}</div>` : ''}</div>
                 </div>
+                <div class="p-3 rounded-xl bg-cream-50 border border-cream-200 text-gray-700">นักศึกษากรอกสถานที่ วันที่ จำนวนวัน และแนบหลักฐานด้วยตนเอง · ระบบคำนวณ 1 วัน = 8 ชั่วโมง · บันทึกก่อนแล้วแนบหลักฐาน (หนังสือรับรอง/เกียรติบัตร) ภายหลังได้ · ต้องมีหลักฐานก่อนจึงอนุมัติได้ · นับเข้าชั่วโมงสะสมเมื่ออาจารย์ จว 002 หรือ Admin อนุมัติแล้วเท่านั้น<div class="mt-1 flex flex-wrap gap-2 text-[11px]"><span>🟢 อนุมัติแล้ว</span><span>🟡 รออนุมัติ</span><span>🟠 แก้ไขหลังอนุมัติ</span><span>🔴 ยังไม่มีหลักฐาน</span></div></div>
                 ${isSelf ? `
                 <form onsubmit="addRetreatEntry(event)" class="grid grid-cols-1 sm:grid-cols-6 gap-3 p-4 rounded-xl bg-sage-50/60 border border-sage-200">
                     <div class="sm:col-span-6">
@@ -2612,8 +2630,12 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                 </div>
                             </div>
                             <div class="text-gray-600">${r.startDate ? formatThaiDate(r.startDate) : ''}${r.endDate && r.endDate !== r.startDate ? ` – ${formatThaiDate(r.endDate)}` : ''}${r.note ? ` • ${escapeHTML(r.note)}` : ''}</div>
-                            ${doc ? `<a href="${escapeHTML(doc)}" target="_blank" rel="noopener noreferrer" class="text-sage-700 underline break-all">📎 เอกสารปฏิบัติธรรม</a>` : (r.docLink ? `<div class="text-gray-500 break-all">📎 ${escapeHTML(r.docLink)}</div>` : '<div class="text-amber-800">ยังไม่ได้แนบเอกสาร</div>')}
-                            ${chk ? practiceCheckBadge(chk, false) : ''}
+                            ${doc ? `<a href="${escapeHTML(doc)}" target="_blank" rel="noopener noreferrer" class="text-sage-700 underline break-all">📎 เอกสารปฏิบัติธรรม</a>` : (r.docLink ? `<div class="text-gray-500 break-all">📎 ${escapeHTML(r.docLink)}</div>` : '<div class="text-rose-800 font-semibold">ยังไม่ได้แนบหลักฐาน — ต้องมีหลักฐานก่อนจึงจะอนุมัติชั่วโมงได้ (แนบภายหลังได้)</div>')}
+                            ${isSelf ? `<div class="flex flex-col sm:flex-row gap-2"><input id="rt-doc-${escapeHTML(r.id)}" type="text" value="${escapeHTML(r.docLink || '')}" placeholder="https://drive.google.com/... ลิงก์หลักฐาน" class="flex-1 px-3 py-1.5 rounded-lg border border-cream-200 bg-white"><button type="button" onclick="saveRetreatDoc('${escapeHTML(r.id)}')" class="px-3 py-1.5 rounded-lg bg-white border border-sage-300 text-sage-900 font-bold whitespace-nowrap">${r.docLink ? 'แก้ลิงก์หลักฐาน' : '📎 แนบหลักฐาน'}</button></div>` : ''}
+                            <div class="flex flex-wrap items-center gap-2">${pmConfirmBadgeHtml(sid, 'r', r)}</div>
+                            ${pmConfirmButtonsHtml(sid, 'r', r)}
+                            ${chk && chk.comment ? `<div class="text-gray-800"><b>ข้อคิดเห็นจากอาจารย์:</b> ${escapeHTML(chk.comment)}</div>` : ''}
+                            ${pmRetreatReflectionHtml(sid, r)}
                         </div>`;
                     }).join('')}
                 </div>
@@ -2641,7 +2663,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cream-200 pb-3">
                     <div>
                         <span class="inline-block px-3 py-0.5 rounded-full bg-teal-100 text-teal-900 font-bold mb-1">ส่วนที่ 2</span>
-                        <h3 class="text-base font-bold text-earth-800">ปฏิบัติธรรมในชั้นเรียน</h3>
+                        <h3 class="text-base font-bold text-earth-800">🧘 การปฏิบัติธรรมในชั้นเรียน</h3><div class="text-gray-500">In-Class Practice</div>
                         <p class="text-gray-600">ได้ 50% ของเวลาเข้าเรียนจริง ไม่เกิน 1 ชม. 30 นาทีต่อครั้ง คำนวณจากเวลาเช็กชื่อเข้า-ออก · ลาหรือขาดเรียนไม่นับ</p>
                         <p class="text-gray-600">${start ? `เริ่มนับตั้งแต่ ${formatThaiDate(start)} · ` : ''}${staff ? 'บันทึกหรือแก้เวลาในตารางนี้ได้ ระบบคำนวณใหม่ให้ทันที' : 'ลืมเช็กชื่อ ให้แจ้งอาจารย์ TA สังฆมิตตา หรือ Admin ยืนยันเวลาให้'}</p>
                     </div>
@@ -2692,10 +2714,10 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             <div class="bg-white p-5 rounded-2xl border-2 border-cream-200 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cream-200 pb-3">
                     <div>
-                        <span class="inline-block px-3 py-0.5 rounded-full bg-cream-100 text-earth-800 font-bold mb-1">ส่วนที่ 3</span>
-                        <h3 class="text-base font-bold text-earth-800">การปฏิบัติวิปัสสนาในชีวิตประจำวัน</h3>
+                        <span class="inline-block px-3 py-0.5 rounded-full bg-cream-100 text-earth-800 font-bold mb-1">ส่วนที่ 4</span>
+                        <h3 class="text-base font-bold text-earth-800">🪷 วิปัสสนาในชีวิตประจำวัน 30 วัน</h3><div class="text-gray-500">30-Day Vipassana Practice</div>
                     </div>
-                    <div class="px-3 py-1.5 rounded-xl bg-cream-50 border border-cream-200 font-bold text-earth-800">รวม ${fmtHM(t.p3)} (≈ ${fmtDays(t.p3)} วัน)</div>
+                    <div class="px-3 py-1.5 rounded-xl bg-cream-50 border border-cream-200 font-bold text-earth-800">รวม ${fmtHM(t.p4)} (≈ ${fmtDays(t.p4)} วัน)</div>
                 </div>
                 <ul class="list-disc pl-5 space-y-1 text-gray-800">
                     <li>บันทึกการเจริญสติปัฏฐานในชีวิตประจำวันอย่างต่อเนื่อง (นับเวลาสะสม 8 ชั่วโมง เทียบเท่า 1 วันปฏิบัติธรรม) ควบคู่การส่งอารมณ์กับคณาจารย์</li>
@@ -2706,17 +2728,24 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             </div>`;
         }
 
+        // หน้าการปฏิบัติธรรม: สรุป 4 ส่วน + เมนู 4 ช่อง (แสดงเฉพาะส่วนที่เลือก)
+        function renderPracticeSections(sid, isSelf) {
+            const t = practiceTotals(sid);
+            const body = {
+                1: () => `${renderPracticeGuide()}${renderRetreatSection(sid, isSelf)}`,
+                2: () => renderClassPracticeSection(sid, isSelf),
+                3: () => pmDailySectionHtml(sid),
+                4: () => `${renderDailyLifeHeader(sid)}${isSelf ? renderDaily30PracticeSection() : pmD30StaffListHtml(sid)}${pmFinal30Html(sid)}`
+            }[pmSection] || (() => '');
+            return `${pmIntroHtml()}${pmTabsHtml(t)}<div role="tabpanel" class="space-y-6">${body()}</div>`;
+        }
         function renderPracticeTab() {
             const role = currentSession.role;
             if (role === 'student') {
                 const uid = currentSession.userId;
                 return `<div class="space-y-6 text-xs">
                     ${renderPracticeSummary(uid, true)}
-                    ${renderPracticeGuide()}
-                    ${renderRetreatSection(uid, true)}
-                    ${renderClassPracticeSection(uid, true)}
-                    ${renderDailyLifeHeader(uid)}
-                    ${renderDaily30PracticeSection()}
+                    ${renderPracticeSections(uid, true)}
                 </div>`;
             }
             const students = appData.students || [];
@@ -2724,19 +2753,17 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             const sid = practiceViewStudentId;
             return `<div class="space-y-6 text-xs">
                 ${renderPendingClassTimes()}
+                ${pmRulesAdminHtml()}
                 <div class="bg-white p-4 rounded-2xl border border-cream-200 flex flex-col sm:flex-row sm:items-center gap-3">
                     <label class="font-bold text-earth-800 shrink-0">ดูและบันทึกของนักศึกษา:</label>
                     <select onchange="practiceViewStudentId = this.value; renderApp();" class="flex-1 min-w-0 max-w-full px-4 py-3 rounded-xl border border-cream-200 bg-cream-50 font-semibold">
-                        ${students.map(s => { const t = practiceTotals(s.id); return `<option value="${escapeHTML(s.id)}" ${s.id === sid ? 'selected' : ''}>${escapeHTML(s.code)} • ${escapeHTML(s.name)} — ${fmtDays(t.total)} วัน${t.total >= t.target ? ' ✓' : ''}</option>`; }).join('')}
+                        ${students.map(s => { const t = practiceTotals(s.id); return `<option value="${escapeHTML(s.id)}" ${s.id === sid ? 'selected' : ''}>${escapeHTML(s.code)} • ${escapeHTML(s.name)} — ${fmtDays(t.total)} วัน${t.total >= t.target ? ' ✓' : ''}${t.pending.length ? ' ⏳' : ''}</option>`; }).join('')}
                     </select>
                 </div>
                 ${sid ? `
                     ${renderPracticeSummary(sid, false)}
-                    ${renderPracticeGuide()}
-                    ${renderRetreatSection(sid, false)}
-                    ${renderClassPracticeSection(sid, false)}
-                    ${renderDailyLifeHeader(sid)}
-                    ${canGrade() ? `<div class="p-4 rounded-2xl bg-sage-50 border border-sage-200 text-sage-900">อ่านบันทึกในชีวิตประจำวัน เขียน Comment และส่ง Emoji ให้กำลังใจได้ที่เมนู <b>งานสอน (อาจารย์) → ตรวจบันทึกปฏิบัติธรรม</b> <button type="button" onclick="teachStudentId = '${escapeHTML(sid)}'; teachSubTab = 'practice'; goTab('teaching');" class="ml-2 px-3 py-1.5 rounded-lg bg-sage-600 text-white font-bold">ไปที่หน้าตรวจของนักศึกษาคนนี้</button></div>` : ''}
+                    ${pmReviewExtrasHtml(sid)}
+                    ${renderPracticeSections(sid, false)}
                 ` : '<div class="text-gray-500">ยังไม่มีรายชื่อนักศึกษา</div>'}
             </div>`;
         }
@@ -2948,8 +2975,14 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
         // ----- สถานะ "อาจารย์ตรวจแล้ว" ของบันทึกปฏิบัติธรรมรายรายการ (เก็บในแท็บ LMS คะแนนอาจารย์) -----
         // type: 'd' = บันทึกการปฏิบัติในชีวิตประจำวัน (id ของรายการ), 'j' = บันทึกการเรียนรู้โปรแกรม 28 วัน (เลขวัน)
         function practiceCheckKey(sid, type, id) { return `${sid}_chk_${type}_${id}`; }
-        function getPracticeCheck(sid, type, id) { return (appData.reviews || {})[practiceCheckKey(sid, type, id)] || null; }
-        function journalHasContent(x) { return Boolean(x && (x.truth || x.action || x.discomfort)); }
+        // ยกเลิกการตรวจ/อนุมัติ = เซิร์ฟเวอร์เก็บเป็น revoked พร้อมประวัติ (ไม่ลบ) → ถือว่ายังไม่ได้ตรวจ
+        function getPracticeCheck(sid, type, id) { const c = (appData.reviews || {})[practiceCheckKey(sid, type, id)]; return c && !c.revoked ? c : null; }
+        function journalHasContent(x) { return Boolean(x && (x.truth || x.action || x.discomfort || x.hasText)); }
+        // เนื้อหาที่เซิร์ฟเวอร์ไม่ส่งมา (บันทึกส่วนตัว/ไม่ได้ส่งให้อาจารย์ตรวจ/โหมดดูแทน) — 17.12.69
+        function practiceLockHtml(x) {
+            if (!x || !x.hidden) return '';
+            return `<div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">🔒 ${x.hasText ? 'เนื้อหาบันทึกเป็นข้อมูลส่วนตัวของนักศึกษา (ยังไม่ได้ส่งให้อาจารย์ตรวจ)' : 'ไม่มีข้อความบันทึก'}</div>`;
+        }
         function journalUpdatedAt(sid, day) { const st = (appData.practiceByUser || {})[sid] || {}; return ((st.journal || {})[day] || {}).updatedAt || ''; }
         function journalNeedsCheck(sid, day, x) {
             if (!journalHasContent(x)) return false;
@@ -2969,7 +3002,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 if (e && (e.date || '') > latest) latest = e.date;
             });
             (Array.isArray(st.retreats) ? st.retreats : []).forEach(r => {
-                if (r && r.id && !getPracticeCheck(sid, 'r', r.id)) items.push({ type: 'r', id: String(r.id) });
+                if (r && r.id && pmShare(r) !== 'draft' && pmConfirmState(sid, 'r', r) !== 'ok') items.push({ type: 'r', id: String(r.id) });
                 const c = String((r && r.createdAt) || '').slice(0, 10);
                 if (c > latest) latest = c;
             });
@@ -2994,7 +3027,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
         }
         // อาจารย์ส่ง Emoji ให้กำลังใจต่อบันทึกปฏิบัติธรรม (ถือว่าตรวจแล้วด้วย)
         window.reactPractice = function(sid, type, id, e) {
-            if (!canGrade()) return;
+            if (!pmCanReview()) return; // เฉพาะ Admin และอาจารย์ผู้รับผิดชอบ (เซิร์ฟเวอร์ตรวจซ้ำ)
+            if (type === 'r' && !getPracticeCheck(sid, 'r', id)) return showToast('ส่วนที่ 1: กรุณาอนุมัติชั่วโมงก่อน แล้วจึงส่งกำลังใจ', 'error');
             const k = practiceCheckKey(sid, type, id);
             appData.reviews = appData.reviews || {};
             const old = appData.reviews[k] || {
@@ -3006,7 +3040,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             renderApp();
         };
         window.markPracticeChecked = function(sid, type, id, inputId) {
-            if (!canGrade()) return;
+            if (!pmCanReview()) return; // เฉพาะ Admin และอาจารย์ผู้รับผิดชอบ (เซิร์ฟเวอร์ตรวจซ้ำ)
+            if (type === 'r' && !pmHasEvidence(pmFindItem(sid, 'r', id))) return showToast('ต้องมีหลักฐาน (ลิงก์หนังสือรับรอง/เกียรติบัตร) ก่อนจึงจะอนุมัติชั่วโมงได้', 'error');
             const comment = inputId ? (document.getElementById(inputId)?.value || '').trim() : '';
             appData.reviews = appData.reviews || {};
             const prevChk = appData.reviews[practiceCheckKey(sid, type, id)] || {};
@@ -3015,6 +3050,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 kind: practiceKindLabel(type, id),
                 itemType: type, itemId: String(id), comment, seenUpdatedAt: type === 'j' ? journalUpdatedAt(sid, id) : '',
                 emoji: prevChk.emoji || '',
+                // ส่วนที่ 1/3: "ตรวจแล้ว" = ยืนยันชั่วโมงของข้อมูลชุดนี้ (แก้วันที่ภายหลัง → รอยืนยันใหม่)
+                ...((type === 'r' || type === 'y' || type === 'd') ? { confirmSig: pmItemSig(type, pmFindItem(sid, type, id)) } : {}),
                 by: currentSession.displayName, at: new Date().toISOString()
             };
             saveAppData(appData);
@@ -3022,21 +3059,23 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             renderApp();
         };
         window.unmarkPracticeChecked = function(sid, type, id) {
-            if (!canGrade()) return;
+            if (!pmCanReview()) return; // เฉพาะ Admin และอาจารย์ผู้รับผิดชอบ (เซิร์ฟเวอร์ตรวจซ้ำ)
             delete (appData.reviews || {})[practiceCheckKey(sid, type, id)];
             saveAppData(appData);
             renderApp();
         };
         window.markAllPracticeChecked = function(sid) {
-            if (!canGrade()) return;
-            const { items } = practicePendingItems(sid);
-            if (!items.length) return;
+            if (!pmCanReview()) return; // เฉพาะ Admin และอาจารย์ผู้รับผิดชอบ (เซิร์ฟเวอร์ตรวจซ้ำ)
+            // ส่วนที่ 1 ต้องยืนยันชั่วโมงทีละรายการหลังดูหลักฐาน จึงไม่รวมในปุ่มตรวจทั้งหมด
+            const items = practicePendingItems(sid).items.filter(it => it.type !== 'r');
+            if (!items.length) return showToast('ส่วนที่ 1 กรุณายืนยันชั่วโมงทีละรายการหลังตรวจหลักฐาน');
             const now = new Date().toISOString();
             items.forEach(it => {
                 appData.reviews[practiceCheckKey(sid, it.type, it.id)] = {
                     studentId: sid, subject: '',
                     kind: practiceKindLabel(it.type, it.id),
                     itemType: it.type, itemId: it.id, comment: '', seenUpdatedAt: it.type === 'j' ? journalUpdatedAt(sid, it.id) : '',
+                    ...(it.type === 'd' ? { confirmSig: pmItemSig('d', pmFindItem(sid, 'd', it.id)) } : {}),
                     by: currentSession.displayName, at: now
                 };
             });
@@ -3383,7 +3422,25 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             const past = list.filter(s => s.date <= today);
             return (past[past.length - 1] || list[0] || {}).id || '';
         }
-        function reflectionHasContent(r) { return Boolean(r && (r.gained || r.struck || r.applied || r.message)); }
+        function reflectionHasContent(r) { return Boolean(r && (r.gained || r.struck || r.applied || r.message || r.hasText)); }
+        // แบบประเมินตนเอง (บุคลากร): อาจารย์ผู้รับผิดชอบเห็นคะแนน · บทบาทอื่นเห็นเฉพาะว่าทำแล้ว (เซิร์ฟเวอร์ตัดข้อมูลให้แล้ว)
+        function renderAssessStaffTable() {
+            const cell = v => {
+                if (!v) return '<span class="text-gray-400">ยังไม่ทำ</span>';
+                const when = v.updatedAt ? ` <span class="text-[11px] text-gray-500">${formatThaiDate(String(v.updatedAt).slice(0, 10))}</span>` : '';
+                if (v.hidden) return `<span class="font-semibold text-emerald-800">✓ ทำแล้ว</span>${when}`;
+                return `<span class="font-semibold">${[v.q1, v.q2, v.q3, v.q4].map(x => escapeHTML(String(x ?? '-'))).join(' · ')}</span>${when}${v.note ? `<div class="text-gray-600 whitespace-pre-wrap">${escapeHTML(v.note)}</div>` : ''}`;
+            };
+            const all = appData.selfAssessments || {};
+            const anyHidden = Object.values(all).some(x => Object.values(x || {}).some(v => v && v.hidden));
+            return `<div class="bg-white p-5 rounded-2xl border border-cream-200 space-y-3">
+                <div class="font-bold text-earth-800">สถานะแบบประเมินตนเองของนักศึกษา</div>
+                ${anyHidden || !Object.keys(all).length ? '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">🔒 คำตอบเป็นข้อมูลส่วนบุคคล — อ่านได้เฉพาะนักศึกษาเจ้าของและอาจารย์ผู้รับผิดชอบ บทบาทอื่นเห็นเฉพาะสถานะว่าทำแล้วหรือยัง</div>' : ''}
+                <div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-cream-50 text-gray-600"><tr><th class="p-2">นักศึกษา</th><th class="p-2">ก่อนเรียน</th><th class="p-2">หลังจบการศึกษา</th></tr></thead>
+                <tbody class="divide-y divide-cream-100">${(appData.students || []).map(st => { const a = all[st.id] || {}; return `<tr class="align-top"><td class="p-2 font-semibold">${escapeHTML(st.code || '')} • ${escapeHTML(st.name || '')}</td><td class="p-2">${cell(a.pre)}</td><td class="p-2">${cell(a.post)}</td></tr>`; }).join('')}</tbody></table></div>
+            </div>`;
+        }
+        function reflectionCommented(rec) { return Boolean(rec && (rec.reflectionComment || rec.reflectionCommented)); }
 
         function renderTeachAttendance() {
             const sessions = visibleTeachSessions();
@@ -3452,7 +3509,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                     ${rec.markedBy && rec.teacherStatus ? `<div class="text-[11px] text-gray-500 mt-1">โดย ${escapeHTML(rec.markedBy)}</div>` : ''}</td>
                                     <td class="p-3">${editable ? `<input type="text" value="${escapeHTML(rec.teacherNote || '')}" onchange="teacherSaveAttendanceNote('${stid}', '${sid}', this.value)" placeholder="เช่น ลาป่วย" class="w-36 px-2.5 py-1.5 rounded-lg border border-cream-200 bg-white">` : escapeHTML(rec.teacherNote || '-')}</td>
                                     <td class="p-3">${hasRefl
-                                        ? `<button type="button" onclick="teachSubTab = 'reflections'; teachReflSessionId = '${sid}'; currentTab = 'teaching'; renderApp();" class="px-2.5 py-1 rounded-lg bg-teal-50 border border-teal-200 text-teal-900 font-semibold hover:bg-teal-100">อ่าน${rec.reflectionComment ? ' • มี comment แล้ว' : ''}</button>`
+                                        ? (rec.reflection && rec.reflection.hidden ? `<span class="px-2.5 py-1 rounded-lg bg-gray-50 border border-gray-200 text-gray-700 font-semibold">🔒 ส่งแล้ว${reflectionCommented(rec) ? ' • มี comment แล้ว' : ''}</span>` : `<button type="button" onclick="teachSubTab = 'reflections'; teachReflSessionId = '${sid}'; currentTab = 'teaching'; renderApp();" class="px-2.5 py-1 rounded-lg bg-teal-50 border border-teal-200 text-teal-900 font-semibold hover:bg-teal-100">อ่าน${rec.reflectionComment ? ' • มี comment แล้ว' : ''}</button>`)
                                         : '<span class="text-gray-400">ยังไม่ส่ง</span>'}</td>
                                 </tr>`;
                             }).join('')}
@@ -3474,7 +3531,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             const sid = escapeHTML(ses.id);
             const rows = (appData.students || []).map(st => ({ st, rec: attRecord(st.id, ses.id) }));
             const withRefl = rows.filter(x => reflectionHasContent(x.rec.reflection));
-            const noComment = withRefl.filter(x => !x.rec.reflectionComment);
+            const noComment = withRefl.filter(x => !reflectionCommented(x.rec));
             const shown = teachReflFilter === 'pending' ? noComment : withRefl;
             const missing = rows.filter(x => !reflectionHasContent(x.rec.reflection));
             const item = (label, v) => v ? `<div><b class="text-earth-800">${label}</b> <span class="whitespace-pre-wrap break-words">${escapeHTML(v)}</span></div>` : '';
@@ -3492,10 +3549,11 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                     <button type="button" onclick="teachReflFilter = 'pending'; renderApp();" class="px-3.5 py-2 rounded-xl font-bold border ${teachReflFilter === 'pending' ? 'bg-sage-700 text-white border-sage-800' : 'bg-white border-cream-200'}">ยังไม่ได้ comment (${noComment.length})</button>
                     <span class="text-gray-600">ยังไม่ส่ง ${missing.length} คน</span>
                 </div>
-                ${editable ? '' : '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">ดูอย่างเดียว — comment ได้เฉพาะอาจารย์ผู้สอนรายวิชานี้</div>'}
+                ${editable && currentSession.role !== 'admin' ? '' : '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">🔒 เนื้อหา Reflection อ่านและ comment ได้เฉพาะอาจารย์ผู้สอนรายวิชานี้ — บทบาทอื่นเห็นเฉพาะสถานะการส่งและการ comment</div>'}
                 ${shown.length === 0 ? '<div class="p-8 text-center text-gray-500 rounded-xl border border-dashed border-cream-200">ยังไม่มีการสะท้อนการเรียนรู้ในรายการนี้</div>' : shown.map(({ st, rec }, i) => {
                     const r = rec.reflection || {};
                     const inputId = `refl-cmt-${i}`;
+                    if (r.hidden) return `<div class="p-3 rounded-2xl border border-cream-200 bg-white flex flex-wrap items-center justify-between gap-2"><span class="font-bold text-earth-800">${escapeHTML(st.code)} • ${escapeHTML(st.name)}</span><span class="text-gray-600">🔒 ส่งแล้ว${reflectionCommented(rec) ? ' • อาจารย์ comment แล้ว' : ' • ยังไม่มี comment'}</span></div>`;
                     return `
                     <div class="p-4 rounded-2xl border ${rec.reflectionComment ? 'border-emerald-200 bg-emerald-50/30' : 'border-cream-200 bg-white'} grid grid-cols-1 lg:grid-cols-12 gap-4">
                         <div class="lg:col-span-7 space-y-1.5">
@@ -3702,8 +3760,9 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                         <span class="px-2 py-0.5 rounded-full bg-sage-100 text-sage-900 font-bold">${fmtHM(retreatMinutes(r))} (≈ ${fmtDays(retreatMinutes(r))} วัน)</span>${chk ? '' : '<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white font-bold">รอตรวจ</span>'}</div>
                                     <div class="text-gray-600">${r.startDate ? formatThaiDate(r.startDate) : ''}${r.endDate && r.endDate !== r.startDate ? ` – ${formatThaiDate(r.endDate)}` : ''}${r.note ? ` • ${escapeHTML(r.note)}` : ''}</div>
                                     ${doc ? `<a href="${escapeHTML(doc)}" target="_blank" rel="noopener noreferrer" class="text-sage-700 underline break-all">📎 เปิดเอกสารปฏิบัติธรรม</a>` : '<div class="text-amber-800">ยังไม่ได้แนบเอกสาร</div>'}
-                                    ${chk ? practiceCheckBadge(chk, false) + `<button type="button" onclick="unmarkPracticeChecked('${sidJs}', 'r', '${rid}')" class="mt-1 text-[11px] text-gray-500 underline">ยกเลิกสถานะตรวจแล้ว</button>`
-                                        : `<div class="mt-2 flex flex-col sm:flex-row gap-2"><input id="${inId}" type="text" placeholder="Comment ถึงนักศึกษา (ไม่บังคับ)" class="flex-1 px-3 py-1.5 rounded-lg border border-cream-200 bg-white"><button type="button" onclick="markPracticeChecked('${sidJs}', 'r', '${rid}', '${inId}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap">✓ ตรวจแล้ว</button></div>`}
+                                    ${pmConfirmBadgeHtml(teachStudentId, 'r', r)}
+                                    ${pmConfirmState(teachStudentId, 'r', r) === 'ok' ? practiceCheckBadge(chk, false) + `<button type="button" onclick="unmarkPracticeChecked('${sidJs}', 'r', '${rid}')" class="mt-1 text-[11px] text-gray-500 underline">ยกเลิกการอนุมัติ</button>` + pmConfirmHistoryHtml(teachStudentId, 'r', r)
+                                        : `<div class="mt-2 flex flex-col sm:flex-row gap-2"><input id="${inId}" type="text" placeholder="Comment ถึงนักศึกษา (ไม่บังคับ)" class="flex-1 px-3 py-1.5 rounded-lg border border-cream-200 bg-white"><button type="button" onclick="markPracticeChecked('${sidJs}', 'r', '${rid}', '${inId}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap">✓ อนุมัติชั่วโมง</button></div>`}
                                     <div class="mt-2">${emojiBar(EMOJI_CHEER, chk && chk.emoji, `reactPractice('${sidJs}', 'r', '${rid}', '{E}')`, 'ให้กำลังใจ:')}</div>
                                 </div>`;
                             }).join('')}</div>`;
@@ -3718,7 +3777,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                 const inId = `pchk-j-${d}`;
                                 return `<div class="p-3 rounded-xl border ${need ? 'border-amber-300 bg-amber-50/40' : 'border-sage-200 bg-sage-50/50'}">
                                     <div class="flex flex-wrap items-center gap-2"><b>วันที่ ${escapeHTML(d)}</b>${x.updatedAt ? `<span class="text-gray-500">บันทึกเมื่อ ${formatThaiDate(String(x.updatedAt).slice(0, 10))}</span>` : ''}${need ? '<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white font-bold">รอตรวจ</span>' : ''}</div>
-                                    ${x.truth ? `<div><b>สิ่งที่รู้จริง:</b> ${escapeHTML(x.truth)}</div>` : ''}${x.action ? `<div><b>การกระทำ/คำถาม:</b> ${escapeHTML(x.action)}</div>` : ''}${x.discomfort ? `<div class="text-gray-600"><b>สิ่งไม่สบาย:</b> ${escapeHTML(x.discomfort)}</div>` : ''}
+                                    ${practiceLockHtml(x)}${x.truth ? `<div><b>สิ่งที่รู้จริง:</b> ${escapeHTML(x.truth)}</div>` : ''}${x.action ? `<div><b>การกระทำ/คำถาม:</b> ${escapeHTML(x.action)}</div>` : ''}${x.discomfort ? `<div class="text-gray-600"><b>สิ่งไม่สบาย:</b> ${escapeHTML(x.discomfort)}</div>` : ''}
                                     ${chk ? practiceCheckBadge(chk, need) : ''}
                                     ${need ? `<div class="mt-2 flex flex-col sm:flex-row gap-2"><input id="${inId}" type="text" placeholder="ข้อคิดเห็นถึงนักศึกษา (ไม่บังคับ)" class="flex-1 px-3 py-1.5 rounded-lg border border-cream-200 bg-white"><button type="button" onclick="markPracticeChecked('${sidJs}', 'j', '${escapeHTML(d)}', '${inId}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap">✓ ตรวจแล้ว</button></div>`
                                         : chk ? `<button type="button" onclick="unmarkPracticeChecked('${sidJs}', 'j', '${escapeHTML(d)}')" class="mt-1 text-[11px] text-gray-500 underline">ยกเลิกสถานะตรวจแล้ว</button>` : ''}
@@ -3736,7 +3795,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                 <div class="p-3 rounded-xl border ${chk ? 'border-cream-200 bg-cream-50/50' : 'border-amber-300 bg-amber-50/40'}">
                                     <div class="flex flex-wrap gap-2 items-center"><b>${formatThaiDate(e.date)}</b><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold">${escapeHTML(e.startTime || '')}–${escapeHTML(e.endTime || '')} (${formatMinutesToThaiDuration(e.durationMinutes)})</span>${e.programDay ? `<span class="text-sage-800">โปรแกรมวันที่ ${escapeHTML(e.programDay)}</span>` : ''}${chk ? '' : '<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white font-bold">รอตรวจ</span>'}</div>
                                     <div class="font-semibold text-sage-900">${escapeHTML(e.activity || '')} <span class="font-normal text-gray-600">• ${escapeHTML(e.place || '')}</span></div>
-                                    ${e.reflection ? `<div class="text-gray-700">สภาวธรรม: ${escapeHTML(e.reflection)}</div>` : ''}
+                                    ${e.reflection ? `<div class="text-gray-700">สภาวธรรม: ${escapeHTML(e.reflection)}</div>` : practiceLockHtml(e)}
                                     ${chk ? practiceCheckBadge(chk, false) + `<button type="button" onclick="unmarkPracticeChecked('${sidJs}', 'd', '${idJs}')" class="mt-1 text-[11px] text-gray-500 underline">ยกเลิกสถานะตรวจแล้ว</button>`
                                         : `<div class="mt-2 flex flex-col sm:flex-row gap-2"><input id="${inId}" type="text" placeholder="ข้อคิดเห็นถึงนักศึกษา (ไม่บังคับ)" class="flex-1 px-3 py-1.5 rounded-lg border border-cream-200 bg-white"><button type="button" onclick="markPracticeChecked('${sidJs}', 'd', '${idJs}', '${inId}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap">✓ ตรวจแล้ว</button></div>`}
                                     <div class="mt-2">${emojiBar(EMOJI_CHEER, chk && chk.emoji, `reactPractice('${sidJs}', 'd', '${idJs}', '{E}')`, 'ให้กำลังใจ:')}</div>
@@ -5271,6 +5330,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                         ` : ''}
                     </div>
 
+                    ${role !== 'student' ? renderAssessStaffTable() : `
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
                         <form onsubmit="saveSelfAssessmentEntry(event, 'pre')" class="bg-white p-6 rounded-2xl border border-cream-200 space-y-3">
                             <div class="font-bold text-sm text-sage-700">ชุดที่ 1: ประเมินตนเองก่อนเรียน</div>
@@ -5293,7 +5353,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                 ${canEditPost ? 'บันทึกประเมินหลังจบการศึกษา' : '🔒 รอผู้ดูแลระบบปลดล็อค'}
                             </button>
                         </form>
-                    </div>
+                    </div>`}
                 </div>
                 `;
             } else if (currentTab === 'replays') {

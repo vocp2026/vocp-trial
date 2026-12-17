@@ -67,7 +67,7 @@ function vpPendingReflections() {
     const out = [];
     (appData.sessions || []).filter(s => subjectOfSession(s) && canManageSession(s)).forEach(ses => (appData.students || []).forEach(st => {
         const r = attRecord(st.id, ses.id);
-        if (reflectionHasContent(r.reflection) && !r.reflectionComment) out.push(ses);
+        if (reflectionHasContent(r.reflection) && !(r.reflection && r.reflection.hidden) && !reflectionCommented(r)) out.push(ses);
     }));
     return out;
 }
