@@ -425,7 +425,7 @@
         let lastDataVer = ''; // 18a: เลขรุ่นข้อมูลจากเซิร์ฟเวอร์ — รีเฟรชอัตโนมัติไม่ต้องโหลดใหม่ถ้าไม่มีอะไรเปลี่ยน
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-18b2';
+        const REQUIRED_SERVER_VERSION = '2026-12-18b3';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';

@@ -210,3 +210,7 @@ body.va-lock { overflow: hidden; }
 
 .va-count { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .va-bulk { min-height: 36px; font-size: .8rem; }
+/* 18b3 Welcome Email */
+.va-chip.is-active { background: var(--va-green-d); color: #fff; border-color: var(--va-green-d); }
+.va-invitebar .va-inv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.va-invitebar .va-inv-chips .va-chip { min-height: 34px; font-size: .8rem; }

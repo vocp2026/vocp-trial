@@ -237,6 +237,7 @@ window.vaSubmitForgot = async function(e) {
    4. เปิดลิงก์จากอีเมล (#reset=…) → ตั้งรหัสผ่านใหม่
    ========================================================================= */
 /** เรียกตอนเปิดหน้าเว็บ: คืน true ถ้าเป็นลิงก์ตั้งรหัสผ่าน */
+let vaResetKind = 'reset';
 window.vaHandleResetLink = function() {
     const m = String(location.hash || '').match(/^#reset=([0-9a-f]{64})$/);
     if (!m) return false;
@@ -245,8 +246,9 @@ window.vaHandleResetLink = function() {
     vaOverlay(`${vaBrand('ตั้งรหัสผ่านใหม่', 'กำลังตรวจสอบลิงก์…')}`);
     lmsCall('lmsResetCheck', { token: vaResetToken }).then(d => {
         if (!d.valid) return vaResetInvalid();
+        vaResetKind = d.kind || 'reset';
         vaOverlay(`
-            ${vaBrand('ตั้งรหัสผ่านใหม่', 'กำหนดรหัสผ่านส่วนตัวใหม่สำหรับบัญชีของท่าน ลิงก์นี้ใช้ได้ครั้งเดียว')}
+            ${d.kind === 'invite' ? vaBrand('เปิดใช้งานบัญชี', 'ยินดีต้อนรับสู่ VOCP Learning Space · ตั้งรหัสผ่านส่วนตัวเพื่อเปิดใช้งานบัญชี ลิงก์นี้ใช้ได้ครั้งเดียว ถึง ' + vaEsc(vaDate(d.expiresAt))) : vaBrand('ตั้งรหัสผ่านใหม่', 'กำหนดรหัสผ่านส่วนตัวใหม่สำหรับบัญชีของท่าน ลิงก์นี้ใช้ได้ครั้งเดียว')}
             <form class="va-form" onsubmit="vaSubmitReset(event)">
                 <div class="va-grid2">
                     <div class="va-field"><label for="va-rs-code">รหัสผู้ใช้งาน</label><input id="va-rs-code" type="text" value="${vaEsc(d.code)}" readonly autocomplete="username"></div>
@@ -256,7 +258,7 @@ window.vaHandleResetLink = function() {
                 ${vaPwField('va-rs-confirm', 'ยืนยันรหัสผ่านใหม่', 'พิมพ์รหัสผ่านใหม่อีกครั้ง', 'new-password', `oninput="vaCheck('va-rs','va-rs-new','va-rs-confirm','va-rs-btn')"`)}
                 ${vaMeterHTML('va-rs')}
                 ${vaMsg('va-rs-msg')}
-                <button id="va-rs-btn" type="submit" class="va-primary" disabled>บันทึกรหัสผ่านใหม่</button>
+                <button id="va-rs-btn" type="submit" class="va-primary" disabled>${d.kind === 'invite' ? 'เปิดใช้งานบัญชี' : 'บันทึกรหัสผ่านใหม่'}</button>
                 <button type="button" class="va-link" onclick="vaResetToken=''; vaCloseOverlay()">ยกเลิก</button>
                 <p class="va-note">เมื่อบันทึกแล้ว ระบบจะออกจากระบบในทุกอุปกรณ์ และส่งอีเมลแจ้งการเปลี่ยนรหัสผ่าน</p>
             </form>`);
@@ -288,7 +290,7 @@ window.vaSubmitReset = async function(e) {
         renderApp();
         vaOverlay(`
             <div class="va-seed"><span class="va-seed-icon">&#127793;</span></div>
-            <h2 class="va-title va-center">ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว</h2>
+            <h2 class="va-title va-center">${vaResetKind === 'invite' ? 'เปิดใช้งานบัญชีเรียบร้อยแล้ว' : 'ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว'}</h2>
             <p class="va-sub va-center">กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่ · ระบบได้ออกจากระบบในอุปกรณ์อื่นทั้งหมดแล้ว</p>
             ${d.mail ? `<p class="va-note va-center">${vaEsc(vaMailNote(d.mail))}</p>` : ''}
             <button type="button" class="va-primary" onclick="vaGoLogin()">ไปหน้าเข้าสู่ระบบ</button>`);
@@ -367,7 +369,12 @@ window.vaSubmitChange = async function(e) {
 /* =========================================================================
    5. Admin: จัดการบัญชีผู้ใช้งาน
    ========================================================================= */
-const vaAcct = { loaded: false, loading: false, rows: [], summary: null, mail: null, q: '', role: '', batch: '', status: '', err: '' };
+const vaAcct = { loaded: false, loading: false, rows: [], summary: null, invite: null, mail: null, q: '', role: '', batch: '', status: '', inv: '', err: '' };
+/** 18b3: สถานะ Welcome Email / การเปิดใช้งานบัญชี */
+const VA_INVITE = {
+    notSent: ['📭', 'ยังไม่ส่ง', 'va-b-gray'], sent: ['📨', 'ส่งแล้ว รอเปิดบัญชี', 'va-b-amber'], expired: ['⌛', 'ลิงก์หมดอายุ/ถูกยกเลิก', 'va-b-gray'],
+    failed: ['⚠️', 'ส่งไม่สำเร็จ', 'va-b-red'], activated: ['✅', 'เปิดใช้งานแล้ว', 'va-b-green']
+};
 const VA_STATUS = {
     all: ['👥', 'ผู้ใช้งานทั้งหมด', ''],
     changed: ['🟢', 'เข้าสู่ระบบและเปลี่ยนรหัสผ่านแล้ว', 'changed'],
@@ -384,7 +391,7 @@ function vaRowState(r) { return r.status === 'suspended' ? 'suspended' : r.pwSta
 function vaFiltered() {
     const q = vaAcct.q.trim().toLowerCase();
     return vaAcct.rows.filter(r => (!vaAcct.role || r.role === vaAcct.role) && (!vaAcct.batch || r.batch === vaAcct.batch)
-        && (!vaAcct.status || vaRowState(r) === vaAcct.status)
+        && (!vaAcct.status || vaRowState(r) === vaAcct.status) && (!vaAcct.inv || r.inviteState === vaAcct.inv)
         && (!q || String(r.code).toLowerCase().includes(q) || String(r.name).toLowerCase().includes(q) || String(r.email || '').toLowerCase().includes(q)));
 }
 async function vaLoadAccounts(silent) {
@@ -393,7 +400,7 @@ async function vaLoadAccounts(silent) {
     if (!silent) vaRenderAccounts();
     try {
         const d = await lmsCall('lmsAccounts');
-        Object.assign(vaAcct, { loaded: true, rows: d.rows, summary: d.summary, mail: d.mail, err: '' });
+        Object.assign(vaAcct, { loaded: true, rows: d.rows, summary: d.summary, invite: d.invite || null, mail: d.mail, err: '' });
     } catch (e) {
         if (e.auth) { vaAcct.loading = false; handleAuthExpired(e.message); return; }
         vaAcct.err = e.message;
@@ -401,7 +408,7 @@ async function vaLoadAccounts(silent) {
     vaAcct.loading = false;
     vaRenderAccounts();
 }
-function vaApply(d) { if (d && d.rows) Object.assign(vaAcct, { rows: d.rows, summary: d.summary, mail: d.mail || vaAcct.mail }); vaRenderAccounts(); }
+function vaApply(d) { if (d && d.rows) Object.assign(vaAcct, { rows: d.rows, summary: d.summary, invite: d.invite || vaAcct.invite, mail: d.mail || vaAcct.mail }); vaRenderAccounts(); }
 function vaRenderAccounts() { const el = document.getElementById('va-acct'); if (el) el.innerHTML = vaAccountsHTML(); }
 
 /** แทนที่ส่วนรหัสผ่านเดิม — Admin เห็นสถานะเท่านั้น ไม่เห็นและเรียกคืนรหัสผ่านของใครได้ */
@@ -447,6 +454,7 @@ function vaAccountsHTML() {
     const self = r => currentSession && r.id === currentSession.userId;
     return head + vaMailBar() + `
         <div class="va-stats">${cards}</div>
+        ${vaInviteBar()}
         <div class="va-filters">
             <input id="va-q" type="search" value="${vaEsc(vaAcct.q)}" placeholder="ค้นหาชื่อ รหัส หรืออีเมล…" oninput="vaSetFilter('q', this.value, true)" aria-label="ค้นหา">
             <select onchange="vaSetFilter('role', this.value)" aria-label="บทบาท"><option value="">ทุกบทบาท</option>${Object.keys(VA_ROLES).map(k => `<option value="${k}" ${vaAcct.role === k ? 'selected' : ''}>${VA_ROLES[k]}</option>`).join('')}</select>
@@ -456,7 +464,7 @@ function vaAccountsHTML() {
         <div class="va-count">แสดง ${rows.length} จาก ${vaAcct.rows.length} บัญชี
             ${vaBulkTargets().length ? `<button type="button" class="va-chip va-bulk" onclick="vaBulkAsk()">✉️ ส่งลิงก์ตั้งรหัสผ่านให้ผู้ที่ยังไม่มีรหัสส่วนตัวในรายการนี้ (${vaBulkTargets().length} คนที่มีอีเมล)</button>` : ''}</div>
         <div class="va-table-wrap"><table class="va-table">
-            <thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>บทบาท</th><th>อีเมล</th><th>สถานะบัญชี</th><th>สถานะการเปลี่ยนรหัสผ่าน</th><th>เข้าสู่ระบบครั้งแรก</th><th>เข้าสู่ระบบล่าสุด</th><th>เปลี่ยนรหัสผ่านล่าสุด</th><th>จัดการ</th></tr></thead>
+            <thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>บทบาท</th><th>อีเมล</th><th>สถานะบัญชี</th><th>สถานะการเปลี่ยนรหัสผ่าน</th><th>Welcome Email</th><th>เข้าสู่ระบบครั้งแรก</th><th>เข้าสู่ระบบล่าสุด</th><th>เปลี่ยนรหัสผ่านล่าสุด</th><th>จัดการ</th></tr></thead>
             <tbody>${rows.length ? rows.map(r => `<tr>
                 <td data-label="รหัส"><code>${vaEsc(r.code)}</code></td>
                 <td data-label="ชื่อ"><b>${vaEsc(r.name)}</b></td>
@@ -464,18 +472,68 @@ function vaAccountsHTML() {
                 <td data-label="อีเมล" class="va-email">${r.email ? vaEsc(r.email) : '<span class="va-muted">ยังไม่ลงทะเบียน</span>'}${r.role !== 'admin' ? ` <button type="button" class="va-mini" onclick="vaEditEmail('${idq(r)}')" title="แก้ไขอีเมล">✏️</button>` : ''}</td>
                 <td data-label="สถานะบัญชี">${stLabel(r)}</td>
                 <td data-label="รหัสผ่าน">${pwLabel(r)}</td>
+                <td data-label="Welcome Email">${vaInviteCell(r)}</td>
                 <td data-label="เข้าครั้งแรก">${vaDate(r.firstLoginAt)}</td>
                 <td data-label="เข้าล่าสุด">${vaDate(r.lastLoginAt)}</td>
                 <td data-label="เปลี่ยนรหัสล่าสุด">${vaDate(r.pwChangedAt)}</td>
                 <td data-label="จัดการ" class="va-acts">${r.status === 'suspended'
                     ? `<button type="button" class="va-mini va-ok" onclick="vaAction('enable','${idq(r)}')">✅ เปิดใช้งาน</button>`
                     : `<button type="button" class="va-mini" onclick="vaAction('sendReset','${idq(r)}')" ${r.email ? '' : 'disabled title="ยังไม่ได้ลงทะเบียนอีเมล"'}>✉️ ส่งลิงก์ตั้งรหัสผ่าน</button>
+                       ${r.inviteState !== 'activated' ? `<button type="button" class="va-mini va-ok" onclick="vaAction('sendInvite','${idq(r)}')" ${r.email ? '' : 'disabled title="ยังไม่ได้ลงทะเบียนอีเมล"'}>💌 ${r.inviteSentAt ? 'ส่ง Welcome ใหม่' : 'ส่ง Welcome Email'}</button>` : ''}
+                       ${r.linkKind ? `<button type="button" class="va-mini" onclick="vaAction('revokeLink','${idq(r)}')">🚫 ยกเลิกลิงก์</button>` : ''}
                        <button type="button" class="va-mini" onclick="vaAction('issueTemp','${idq(r)}')">🔑 รหัสชั่วคราว</button>
                        ${self(r) ? '' : `<button type="button" class="va-mini va-danger" onclick="vaAction('suspend','${idq(r)}')">⛔ ระงับ</button>`}`}</td>
-            </tr>`).join('') : '<tr><td colspan="10" class="va-empty">ไม่พบบัญชีที่ตรงกับเงื่อนไข</td></tr>'}</tbody>
+            </tr>`).join('') : '<tr><td colspan="11" class="va-empty">ไม่พบบัญชีที่ตรงกับเงื่อนไข</td></tr>'}</tbody>
         </table></div>
         ${vaStaffForms()}`;
 }
+function vaInviteCell(r) {
+    const [ic, label, cls] = VA_INVITE[r.inviteState] || VA_INVITE.notSent;
+    let sub = '';
+    if (r.inviteState === 'sent' && r.linkExp) sub = `ลิงก์ใช้ได้ถึง ${vaEsc(vaDate(r.linkExp))}`;
+    else if (r.inviteState === 'failed') sub = vaEsc(r.inviteError || '');
+    else if (r.inviteState === 'activated' && r.activatedAt) sub = `เปิดเมื่อ ${vaEsc(vaDate(r.activatedAt))}`;
+    if (r.inviteSentAt && r.inviteState !== 'activated') sub += `${sub ? '<br>' : ''}ส่งล่าสุด ${vaEsc(vaDate(r.inviteSentAt))}${r.inviteCount > 1 ? ` (ครั้งที่ ${r.inviteCount})` : ''}`;
+    return `<span class="va-badge ${cls}">${ic} ${label}</span>${sub ? `<span class="va-sub-badge">${sub}</span>` : ''}`;
+}
+function vaInviteBar() {
+    const inv = vaAcct.invite;
+    if (!inv) return '';
+    const chips = Object.keys(VA_INVITE).map(k => `<button type="button" class="va-chip ${vaAcct.inv === k ? 'is-active' : ''}" onclick="vaSetFilter('inv', vaAcct.inv === '${k}' ? '' : '${k}')" aria-pressed="${vaAcct.inv === k}">${VA_INVITE[k][0]} ${VA_INVITE[k][1]} <b>${inv[k] || 0}</b></button>`).join(' ');
+    const n = vaInviteTargets().length;
+    return `<div class="va-mailbar is-ok va-invitebar"><div><b>💌 Welcome Email / การเปิดใช้งานบัญชี</b> · ลิงก์เปิดบัญชีใช้ได้ 24 ชม. ครั้งเดียว · ไม่ส่งรหัสผ่านทางอีเมล · ส่งใหม่ = ลิงก์เดิมใช้ไม่ได้</div>
+        <div class="va-inv-chips">${chips}</div>
+        ${n ? `<div><button type="button" class="va-chip va-bulk" onclick="vaInviteAsk()">💌 ส่ง Welcome Email ให้ผู้ที่ยังไม่ได้รับ (${n} คนในรายการที่กรอง)</button></div>` : ''}</div>`;
+}
+/** ส่ง Welcome ได้: ใช้งานอยู่ มีอีเมล ยังไม่เปิดบัญชี และยังไม่มีลิงก์เปิดบัญชีที่ใช้ได้ */
+function vaInviteTargets() { return vaFiltered().filter(r => r.status !== 'suspended' && r.email && r.role !== 'admin' && ['notSent', 'failed', 'expired'].includes(r.inviteState)); }
+window.vaInviteAsk = function() {
+    const t = vaInviteTargets(), m = vaAcct.mail || {};
+    vaModal('ส่ง Welcome Email หลายคน', `<div class="va-form va-in-modal">
+        <p>ส่งอีเมลต้อนรับพร้อมลิงก์เปิดใช้งานบัญชี (24 ชั่วโมง ครั้งเดียว) ให้ <b>${t.length} คน</b> (ครั้งละไม่เกิน 25 คน) · ข้ามผู้ที่เปิดบัญชีแล้วและผู้ที่มีลิงก์ที่ยังใช้ได้</p>
+        <p class="va-note">${m.mode === 'test' ? '🧪 โหมดทดสอบ: ทุกฉบับจะไปที่อีเมลผู้ทดสอบแทนผู้รับจริง' : m.mode === 'off' ? 'โหมดปิดส่งอีเมล: สร้างลิงก์แต่ไม่ได้ส่งจริง' : '📨 ส่งจริงถึงผู้ใช้แต่ละคน'} · โควตาวันนี้เหลือ ${vaEsc(m.quota)}</p>
+        ${vaMsg('va-act-msg')}
+        <div class="va-actions"><button type="button" class="va-secondary" onclick="closeModal()">ยกเลิก</button>
+        <button id="va-act-btn" type="button" class="va-primary" onclick="vaInviteSend()">ส่ง ${Math.min(t.length, 25)} คน</button></div></div>`);
+};
+window.vaInviteSend = async function() {
+    const btn = document.getElementById('va-act-btn');
+    if (btn && btn.disabled) return;
+    const ids = vaInviteTargets().slice(0, 25).map(r => r.id);
+    if (btn) { btn.disabled = true; btn.textContent = 'กำลังส่ง…'; }
+    try {
+        const d = await lmsCall('lmsAccountBulk', { userIds: ids, kind: 'invite' });
+        vaApply(d);
+        const okN = d.results.filter(x => x.ok).length, bad = d.results.filter(x => !x.ok);
+        vaModal('ผลการส่ง Welcome Email', `<div class="va-form va-in-modal"><p>ส่งสำเร็จ <b>${okN}</b> คน${bad.length ? ` · ไม่ได้ส่ง ${bad.length} คน` : ''}</p>
+            ${bad.length ? `<ul class="va-note">${bad.map(x => `<li>${vaEsc(x.code)} — ${vaEsc(x.why)}</li>`).join('')}</ul>` : ''}
+            <div class="va-actions"><button type="button" class="va-primary" onclick="closeModal()">ปิด</button></div></div>`);
+    } catch (e) {
+        if (e.auth) { closeModal(); handleAuthExpired(e.message); return; }
+        vaShowMsg('va-act-msg', e.message, 'err');
+        if (btn) { btn.disabled = false; btn.textContent = 'ลองอีกครั้ง'; }
+    }
+};
 /** ผู้ที่ส่งลิงก์ได้: อยู่ในรายการที่กรอง ใช้งานอยู่ มีอีเมล ยังไม่มีรหัสส่วนตัว */
 function vaBulkTargets() { return vaFiltered().filter(r => r.status !== 'suspended' && r.email && r.pwState !== 'changed'); }
 window.vaBulkAsk = function() {
@@ -534,6 +592,8 @@ function vaModal(title, html) {
     backdrop.classList.remove('hidden'); backdrop.classList.add('flex');
 }
 const VA_ACTION_TEXT = {
+    sendInvite: ['ส่ง Welcome Email', 'ระบบจะส่งอีเมลต้อนรับพร้อมลิงก์เปิดใช้งานบัญชี (ใช้ได้ 24 ชั่วโมง ครั้งเดียว · ไม่มีรหัสผ่านในอีเมล · ถ้าเคยส่งแล้ว ลิงก์เดิมจะใช้ไม่ได้ทันที) ไปที่อีเมลที่ลงทะเบียนของ', 'ส่ง Welcome Email'],
+    revokeLink: ['ยกเลิกลิงก์', 'ลิงก์เปิดบัญชีหรือตั้งรหัสผ่านที่ยังไม่ได้ใช้ของผู้ใช้นี้จะใช้ไม่ได้ทันที:', 'ยกเลิกลิงก์'],
     sendReset: ['ส่งลิงก์ตั้งรหัสผ่านใหม่', 'ระบบจะส่งลิงก์ (ใช้ได้ 30 นาที ครั้งเดียว) ไปที่อีเมลที่ลงทะเบียนไว้ของ', 'ส่งลิงก์'],
     issueTemp: ['ออกรหัสผ่านชั่วคราว', 'ระบบจะสร้างรหัสผ่านชั่วคราว (ใช้ได้ 72 ชั่วโมง ครั้งเดียว) ให้ผู้ใช้ตั้งรหัสผ่านส่วนตัวเมื่อเข้าสู่ระบบ สำหรับ', 'สร้างรหัสชั่วคราว'],
     suspend: ['ระงับการใช้งานบัญชี', 'ผู้ใช้จะเข้าสู่ระบบไม่ได้ และถูกออกจากระบบในทุกอุปกรณ์ทันที:', 'ระงับบัญชี'],
@@ -544,7 +604,8 @@ window.vaAction = function(op, id) {
     if (!r) return;
     const [title, text, btn] = VA_ACTION_TEXT[op];
     vaModal(title, `<div class="va-form va-in-modal">
-        <p>${text} <b>${vaEsc(r.name)}</b> (${vaEsc(r.code)})${op === 'sendReset' ? ` — <b>${vaEsc(r.email)}</b>` : ''}</p>
+        <p>${text} <b>${vaEsc(r.name)}</b> (${vaEsc(r.code)})${op === 'sendReset' || op === 'sendInvite' ? ` — <b>${vaEsc(r.email)}</b>` : ''}</p>
+        ${op === 'sendInvite' && vaAcct.mail ? `<p class="va-note">${vaAcct.mail.mode === 'test' ? '🧪 โหมดทดสอบ: อีเมลจะไปที่ผู้ทดสอบแทนผู้รับจริง' : vaAcct.mail.mode === 'off' ? 'โหมดปิดส่งอีเมล: บันทึกลิงก์แต่ไม่ได้ส่งจริง' : '📨 ส่งจริงถึงผู้ใช้'} · โควตาวันนี้เหลือ ${vaEsc(vaAcct.mail.quota)}</p>` : ''}
         ${op === 'issueTemp' ? '<p class="va-note">รหัสผ่านส่วนตัวที่ผู้ใช้ตั้งไว้แล้วยังใช้ได้ตามเดิม · รหัสชั่วคราวสุ่มเฉพาะคนนี้ แสดงให้เห็นเพียงครั้งเดียว ไม่ส่งทางอีเมล</p>' : ''}
         ${vaMsg('va-act-msg')}
         <div class="va-actions"><button type="button" class="va-secondary" onclick="closeModal()">ยกเลิก</button>
@@ -566,7 +627,9 @@ window.vaDoAction = async function(op, id) {
                 <div class="va-actions"><button type="button" class="va-secondary" onclick="vaCopyTemp(this)">คัดลอก</button><button type="button" class="va-primary" onclick="closeModal()">ปิด</button></div></div>`);
         } else {
             closeModal();
-            const msg = op === 'sendReset' ? (d.mail && d.mail.skipped ? 'โหมดปิดส่งอีเมล: บันทึกคำขอแล้วแต่ไม่ได้ส่ง' : `ส่งลิงก์ตั้งรหัสผ่านใหม่แล้ว → ${d.mail?.to || ''}${d.mail?.mode === 'test' ? ' (โหมดทดสอบ: ส่งไปที่ผู้ทดสอบ)' : ''}`)
+            const msg = op === 'sendInvite' ? (d.mail && d.mail.skipped ? 'โหมดปิดส่งอีเมล: สร้างลิงก์แล้วแต่ไม่ได้ส่ง' : 'ส่ง Welcome Email แล้ว' + (d.mail && d.mail.mode === 'test' ? ' (โหมดทดสอบ → ' + d.mail.to + ')' : ''))
+                : op === 'revokeLink' ? 'ยกเลิกลิงก์แล้ว'
+                : op === 'sendReset' ? (d.mail && d.mail.skipped ? 'โหมดปิดส่งอีเมล: บันทึกคำขอแล้วแต่ไม่ได้ส่ง' : `ส่งลิงก์ตั้งรหัสผ่านใหม่แล้ว → ${d.mail?.to || ''}${d.mail?.mode === 'test' ? ' (โหมดทดสอบ: ส่งไปที่ผู้ทดสอบ)' : ''}`)
                 : op === 'suspend' ? 'ระงับบัญชีแล้ว' : 'เปิดใช้งานบัญชีแล้ว';
             showToast(msg, 'success');
         }
@@ -645,4 +708,4 @@ window.vaShowAudit = async function() {
             <p class="va-note">แสดง ${d.entries.length} รายการล่าสุด · ข้อมูลทั้งหมดอยู่ในแท็บ "LMS Audit Log" ของ Google Sheet</p>` : '<p class="va-note">ยังไม่มีรายการ</p>';
     } catch (e) { const b = document.getElementById('modal-body'); if (b) b.innerHTML = `<div class="va-msg is-err">${vaEsc(e.message)}</div>`; }
 };
-function vaResetAdminState() { Object.assign(vaAcct, { loaded: false, loading: false, rows: [], summary: null, mail: null, err: '' }); }
+function vaResetAdminState() { Object.assign(vaAcct, { loaded: false, loading: false, rows: [], summary: null, invite: null, mail: null, err: '' }); }
