@@ -118,7 +118,7 @@
     <link rel="stylesheet" href="theme.css?v=20261214e">
     <link rel="stylesheet" href="social.css?v=20261215d">
     <link rel="stylesheet" href="auth.css?v=20261218b3">
-    <link rel="stylesheet" href="mindful.css?v=20261218b3b">
+    <link rel="stylesheet" href="mindful.css?v=20261218b3c">
 </head>
 <body class="min-h-screen bg-cream-50 text-earth-800 antialiased selection:bg-sage-100 selection:text-sage-800">
 
@@ -147,8 +147,9 @@
     <script src="social.js?v=20261215d"></script>
     <script src="teachlog.js?v=20261215b"></script>
     <script src="auth.js?v=20261218b3"></script>
-    <script src="mindful.js?v=20261218b3b"></script>
-    <script src="version.js?v=20261218b3"></script>
+    <script src="mindful.js?v=20261218b3c"></script>
+    <script src="zoom.js?v=20261218b3c"></script>
+    <script src="version.js?v=20261218b4"></script>
     <script src="viewas.js?v=20261218a"></script>
     <script src="admin18.js?v=20261218a"></script>
     <script src="online.js?v=20261217a"></script>
@@ -428,7 +429,7 @@
         let lastDataVer = ''; // 18a: เลขรุ่นข้อมูลจากเซิร์ฟเวอร์ — รีเฟรชอัตโนมัติไม่ต้องโหลดใหม่ถ้าไม่มีอะไรเปลี่ยน
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-18b3';
+        const REQUIRED_SERVER_VERSION = '2026-12-18b4';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';
@@ -2129,6 +2130,13 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             const out = (status, attended = 0, mins = 0) => ({ status, attended, mins });
             if (start && String(ses.date || '') < start) return out('before');
             if (rec.teacherStatus === 'ลา' || rec.teacherStatus === 'ขาด') return out('absent');
+            // 18b3: มีเวลาจาก Zoom ของคาบนี้ (นำเข้าและจับคู่แล้ว) ใช้ Zoom · ไม่มีใช้เวลาเช็กชื่อ
+            const z = rec.__zoom;
+            if (z) {
+                const attended = Math.max(0, Number(z.minutes) || 0);
+                const mins = Math.min(CLASS_PRACTICE_MAX_MIN, Math.floor(attended * CLASS_PRACTICE_RATE));
+                return Object.assign(out(!mins ? 'zero' : mins >= CLASS_PRACTICE_MAX_MIN ? 'full' : 'partial', attended, mins), { source: 'zoom', ivs: (z.intervals || []).map(x => [Number(x[0]), Number(x[1])]) });
+            }
             if (a == null && b == null) return out('none');
             if (a == null || b == null) return out(classTimeOverdue(ses) ? 'pending' : 'open');
             const [w0, w1] = sessionWindow(ses);
@@ -2141,12 +2149,13 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             const cov = {};
             return classSessionsForPractice().map(ses => {
                 const rec = attRecord(sid, ses.id);
-                const r = classPracticeCalc(ses, rec);
+                const zrec = ((appData.zoom || {}).zoomAttendance || {})[`${sid}_${ses.id}`];
+                const r = classPracticeCalc(ses, zrec ? Object.assign({}, rec, { __zoom: zrec }) : rec);
                 if (r.attended > 0) {
                     const [w0, w1] = sessionWindow(ses), d = String(ses.date || '');
-                    const iv = [Math.max(parseClockMinutes(rec.checkInTime), w0), Math.min(parseClockMinutes(rec.checkOutTime), w1)];
-                    const net = pmLen(pmMinus(iv, cov[d]));
-                    cov[d] = pmMerge((cov[d] || []).concat([iv]));
+                    const ivs = r.ivs || [[Math.max(parseClockMinutes(rec.checkInTime), w0), Math.min(parseClockMinutes(rec.checkOutTime), w1)]];
+                    const net = ivs.reduce((t, iv) => t + pmLen(pmMinus(iv, cov[d])), 0);
+                    cov[d] = pmMerge((cov[d] || []).concat(ivs));
                     if (net < r.attended) {
                         const mins = Math.min(CLASS_PRACTICE_MAX_MIN, Math.floor(net * CLASS_PRACTICE_RATE));
                         Object.assign(r, { dupMinutes: r.attended - net, attended: net, mins, status: !mins ? 'dup' : mins >= CLASS_PRACTICE_MAX_MIN ? 'full' : 'partial' });
@@ -2742,7 +2751,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 open: pill('bg-gray-100 text-gray-700', 'ยังไม่ครบเข้า-ออก'),
                 pending: pill('bg-amber-100 text-amber-900', `⏳ รอยืนยันเวลา${x.rec.checkInTime ? 'ออก' : 'เข้า'}`),
                 dup: pill('bg-gray-100 text-gray-700', 'เวลาซ้ำกับคาบอื่นในวันเดียวกัน ไม่นับซ้ำ')
-            }[x.status] || '<span class="text-gray-400">-</span>') + (x.dupMinutes && x.status !== 'dup' ? `<div class="text-[11px] text-gray-600">ไม่นับ ${fmtHM(x.dupMinutes)} ที่ซ้ำกับคาบอื่น</div>` : '');
+            }[x.status] || '<span class="text-gray-400">-</span>') + (x.dupMinutes && x.status !== 'dup' ? `<div class="text-[11px] text-gray-600">ไม่นับ ${fmtHM(x.dupMinutes)} ที่ซ้ำกับคาบอื่น</div>` : '') + (x.source === 'zoom' ? `<div class="text-[11px] text-sky-800">🎥 จากเวลา Zoom ${fmtHM(x.attended)}</div>` : '');
             return `
             <div class="bg-white p-5 rounded-2xl border-2 border-teal-200 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cream-200 pb-3">
@@ -5638,7 +5647,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                             </div>
                         </div>
                     </div>
-                    <div class="mb-3"><button type="button" class="va-chip" onclick="vvOpenInfo()">ℹ️ ข้อมูลระบบ · Version History</button></div>
+                    <div class="mb-3 flex flex-wrap gap-2"><button type="button" class="va-chip" onclick="zmOpen()">🎥 นำเข้าเวลาเรียนจาก Zoom (CSV)</button><button type="button" class="va-chip" onclick="vvOpenInfo()">ℹ️ ข้อมูลระบบ · Version History</button></div>
                     <div id="vp-accounts" style="scroll-margin-top:5rem">${renderPasswordManagementSection(role)}</div>
                 </div>
                 `;
