@@ -1,0 +1,116 @@
+/* ข้อมูลเวอร์ชันของหน้าเว็บ (แหล่งกลาง) — อัปเดตทุกครั้งที่เผยแพร่ระบบ · ไม่มีข้อมูลลับหรือรหัส Deployment
+ * - Footer ทุกหน้า: ระบบจริง/ระบบทดลอง · Version · Updated
+ * - Admin: เมนู "ข้อมูลระบบ" (Frontend/Backend/ความเข้ากันได้/Version History)
+ * - ตรวจไฟล์เก่าใน Cache: เทียบกับ version.json (ขอครั้งเดียวต่อการเปิดหน้า · ไม่เรียก Apps Script)
+ */
+window.VOCP_BUILD = { version: '18b3', date: '2026-12-18', time: '12:55', backend: '2026-12-18b3' };
+
+/* ประวัติเวอร์ชัน (ล่าสุด → เก่าสุด) · env: real = ระบบจริง, trial = ระบบทดลอง
+ * หลักฐาน: git commit ใน repo vocp-groups / รายการ Deploy ของ Apps Script · รายการที่ไม่มีหลักฐานชัดระบุไว้ใน note */
+window.VOCP_HISTORY = [
+    { v: '18b3', env: 'trial', at: '2026-12-18 12:52', by: 'Claude Code ตามคำสั่งผู้ดูแลระบบ', backend: '2026-12-18b3', deploy: 'Apps Script เวอร์ชัน 8 (URL เดิม · เวอร์ชัน 7 = Welcome Email อย่างเดียว)',
+      backup: 'สำเนา Sheet ทดลอง + ไฟล์หน้าเว็บ/โค้ด 18b2 + git tag backup-before-18b3', rollback: '18b2 (Apps Script เวอร์ชัน 6)',
+      added: ['Welcome Email พร้อมลิงก์เปิดใช้งานบัญชีรายบุคคล 24 ชม. ใช้ครั้งเดียว', 'หน้า Admin ติดตามสถานะ: ยังไม่ส่ง/ส่งแล้ว/ส่งไม่สำเร็จ/เปิดบัญชีแล้ว · ส่งใหม่ · ยกเลิกลิงก์',
+        'Mindful Check-in/out ใจ และระดับพลังชีวิต 5 ระดับ (ตอบตามสมัครใจ)', 'Footer แสดงเวอร์ชัน ป้ายระบบจริง/ทดลอง และเมนูข้อมูลระบบ'],
+      changed: ['กันส่งอีเมลซ้ำ (เว้น 2 นาที · ข้ามคนที่มีลิงก์ใช้ได้/เปิดบัญชีแล้ว)', 'เปิดบัญชีครั้งแรกไม่ส่งอีเมลแจ้งเปลี่ยนรหัสซ้ำ (ประหยัดโควตา)'], removed: [] },
+    { v: '18b2', env: 'trial', at: '2026-12-18 11:16', by: 'Claude Code ตามคำสั่งผู้ดูแลระบบ', backend: '2026-12-18b2', deploy: 'Apps Script เวอร์ชัน 6',
+      backup: 'ไฟล์หน้าเว็บ 18b (สำรองระบบทดลอง-ก่อน18b2)', rollback: '18b (เวอร์ชัน 5)',
+      added: ['ประวัติการแก้ไขเวลาเช็กชื่อ พร้อมผู้แก้และเหตุผล'], changed: ['คาบที่เวลาซ้ำกันในวันเดียวนับครั้งเดียว', 'เช็กออกซ้ำไม่ทับเวลาเดิม', 'แก้/ล้างเวลาเดิมต้องระบุเหตุผล'], removed: [] },
+    { v: '18b', env: 'trial', at: '2026-12-18 03:48', by: 'Claude Code ตามคำสั่งผู้ดูแลระบบ', backend: '2026-12-18b', deploy: 'Apps Script เวอร์ชัน 5',
+      backup: 'มี (ก่อนขึ้น 18b)', rollback: '18a',
+      added: ['รองรับผู้ใช้เข้าพร้อมกันจำนวนมาก (Login ไม่รอคิวบันทึก)', 'หน้าเช็กชื่อเปิดคาบของวันนี้อัตโนมัติ'], changed: ['แจ้ง "เรียบร้อย" เมื่อบันทึกลงเซิร์ฟเวอร์แล้วเท่านั้น', 'ไม่รับรหัสกลาง 1234 อีกต่อไป'], removed: ['รหัสผ่านกลาง'] },
+    { v: '18a', env: 'trial', at: '2026-12-18 02:47', by: 'Claude Code ตามคำสั่งผู้ดูแลระบบ', backend: '2026-12-18a', deploy: 'Apps Script เวอร์ชัน 4 (อนุมานจากลำดับ)',
+      backup: 'มี', rollback: '17e',
+      added: ['ศูนย์ตรวจงาน Super Admin · Quick Review · สลับมุมมองผู้ใช้ (ดูอย่างเดียว)'], changed: ['อ่านข้อมูลเร็วขึ้นด้วย cache รายคำขอ'], removed: [] },
+    { v: '17e', env: 'trial', at: '2026-12-17 10:12', by: 'Claude Code ตามคำสั่งผู้ดูแลระบบ', backend: '2026-12-17e', deploy: 'Apps Script เวอร์ชัน 3 (ย้ายเป็นของ vocp2026)',
+      backup: 'มี', rollback: 'ทดลองใช้ 16.12.69',
+      added: ['ปฏิบัติธรรม 4 ส่วน · หลักฐานก่อนอนุมัติ · ประวัติการอนุมัติ', 'ผู้ใช้ออนไลน์ทุกบทบาท', 'ส่งอีเมลผ่าน Gmail API'], changed: ['สิทธิ์ความเป็นส่วนตัวของบันทึกภาวนาตรวจที่เซิร์ฟเวอร์'], removed: [] },
+    { v: '16.12.69', env: 'trial', at: '2026-12-16 02:40', by: 'Claude Code ตามคำสั่งผู้ดูแลระบบ', backend: '2026-12-16', deploy: 'Apps Script เวอร์ชัน 1–2',
+      backup: '—', rollback: '—',
+      added: ['เปิดระบบทดลองครั้งแรก · บัญชีปลอดภัย (รหัสผ่านแฮช) · ตั้งรหัสครั้งแรก · ลืมรหัสผ่านทางอีเมล · View as Student'], changed: [], removed: [] },
+    { v: '15c', env: 'real', at: '2026-12-15 01:43', by: 'ผู้ดูแลระบบ (บัญชี vocp2026)', backend: '2026-12-15c', deploy: 'GitHub Pages (main f11fa8c) · Apps Script ของบัญชีเจ้าของระบบจริง',
+      backup: 'ไม่มีบันทึก', rollback: '14 (git d7aea63)', current: true,
+      added: ['โปรไฟล์อาจารย์ · โปรไฟล์และคำอวยพรวันเกิด · ลงชื่อเข้าสอนพร้อมอาจารย์พิเศษ'], changed: ['หน้า Login ใหม่ · ชั่วโมงปฏิบัติในคาบ 50%'], removed: [] },
+    { v: '14', env: 'real', at: '2026-12-14 02:33', by: 'ผู้ดูแลระบบ (บัญชี vocp2026)', backend: '2026-12-14', deploy: 'GitHub Pages', backup: 'ไม่มีบันทึก', rollback: '13',
+      added: ['Dashboard ทุกบทบาท · ธีม VOCP Learning Space · ฝึกให้การปรึกษา'], changed: ['รองรับมือถือ'], removed: [] },
+    { v: '13', env: 'real', at: '2026-12-13 23:54', by: 'ผู้ดูแลระบบ (บัญชี vocp2026)', backend: '2026-12-13', deploy: 'GitHub Pages', backup: 'ไม่มีบันทึก', rollback: '11d',
+      added: ['เช็กชื่อแทนพร้อมเวลา (หลายคน/รายคน)'], changed: [], removed: [] },
+    { v: '11d', env: 'real', at: '2026-12-11 11:29', by: 'ผู้ดูแลระบบ (บัญชี vocp2026)', backend: '2026-12-11d', deploy: 'GitHub Pages', backup: 'ไม่มีบันทึก', rollback: '—',
+      added: ['สิทธิ์ทะเบียนตามบทบาท · Zoom · สังฆมิตตาใส่คลิปย้อนหลัง'], changed: [], removed: [], note: 'ก่อนหน้านี้มีหลักฐานใน git แต่ไม่ได้ระบุเลขเวอร์ชัน' }
+];
+
+(function () {
+    const B = window.VOCP_BUILD;
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const isTrial = () => !!(window.APP_CONFIG && window.APP_CONFIG.TRIAL);
+    const thDate = iso => { const [y, m, d] = String(iso).split('-'); return `${Number(d)}.${m}.${Number(y) + 543}`; };
+    let newer = null; // เวอร์ชันบนเว็บไซต์ที่ใหม่กว่าไฟล์ที่เบราว์เซอร์ใช้อยู่
+
+    function footerHTML() {
+        const trial = isTrial();
+        const admin = typeof currentSession !== 'undefined' && currentSession && currentSession.role === 'admin' && !currentSession.viewAs;
+        return `<div class="vv-foot-in">
+            <div class="vv-name">VOCP Learning Space</div>
+            <div class="vv-env ${trial ? 'is-trial' : 'is-real'}">${trial ? '🟠 ระบบทดลองใช้ • ข้อมูลจำลอง' : '🟢 ระบบใช้งานจริง'}</div>
+            <div class="vv-ver">Version ${esc(B.version)} | Updated ${thDate(B.date)}${admin ? ` · <button type="button" class="vv-link" onclick="vvOpenInfo()">ข้อมูลระบบ</button>` : ''}</div>
+            ${newer ? `<div class="vv-new">มีเวอร์ชันใหม่ (${esc(newer)}) · <button type="button" class="vv-link" onclick="vvReload()">โหลดเวอร์ชันล่าสุด</button></div>` : ''}
+        </div>`;
+    }
+    window.vvRenderFooter = function () {
+        let f = document.getElementById('vv-footer');
+        if (!f) { f = document.createElement('footer'); f.id = 'vv-footer'; f.className = 'vv-footer'; f.setAttribute('aria-label', 'ข้อมูลเวอร์ชันระบบ'); document.body.appendChild(f); }
+        f.innerHTML = footerHTML();
+    };
+    function unsaved() {
+        try { return !!(typeof syncSnapshot !== 'undefined' && syncSnapshot && (syncInFlight || syncDiff(syncSnapshot, syncCollections(appData)))); } catch (e) { return false; }
+    }
+    window.vvReload = function () {
+        if (unsaved() && !confirm('ยังมีข้อมูลที่กำลังบันทึกหรือยังไม่ได้บันทึก หากโหลดใหม่ตอนนี้อาจสูญหาย\nต้องการโหลดเวอร์ชันล่าสุดเลยหรือไม่?')) return;
+        const u = new URL(location.href); u.searchParams.set('v', Date.now()); u.hash = ''; location.replace(u.toString());
+    };
+    function checkCache() {
+        fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+            if (j && j.version && j.version !== B.version) { newer = j.version; vvRenderFooter(); }
+        }).catch(() => {});
+    }
+
+    /* ── Admin: ข้อมูลระบบ ── */
+    window.vvOpenInfo = async function () {
+        if (typeof openModal !== 'function' && typeof vaModal !== 'function') return;
+        const show = html => (typeof vaModal === 'function' ? vaModal('ข้อมูลระบบ', html) : openModal('ข้อมูลระบบ', html));
+        show('<div class="vv-info">กำลังตรวจสอบการเชื่อมต่อ…</div>');
+        let pub = null, ms = 0, err = '';
+        try { const t0 = Date.now(); pub = await lmsCall('lmsPublic'); ms = Date.now() - t0; } catch (e) { err = e.message; }
+        const be = pub && pub.version ? pub.version : '', req = typeof REQUIRED_SERVER_VERSION !== 'undefined' ? REQUIRED_SERVER_VERSION : B.backend;
+        const comp = !be ? ['vv-bad', '⚠️ ยังไม่สามารถตรวจสอบได้'] : be === req ? ['vv-ok', '✅ เข้ากันได้'] : be < req ? ['vv-bad', '⛔ Backend เก่ากว่าที่หน้าเว็บต้องการ — กรุณาอัปเดต Apps Script'] : ['vv-warn', '⚠️ Backend ใหม่กว่า — หน้าเว็บอาจเป็นไฟล์เก่าใน Cache'];
+        const env = isTrial() ? 'trial' : 'real';
+        const fmt = a => a && a.length ? `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="vv-muted">—</span>';
+        const hist = (window.VOCP_HISTORY || []).filter(h => h.env === env);
+        const cur = isTrial() ? B.version : ((hist.find(h => h.current) || {}).v || B.version);
+        const rows = [
+            ['ชื่อระบบ', 'VOCP Learning Space'], ['สถานะระบบ', isTrial() ? '🟠 ระบบทดลองใช้ • ข้อมูลจำลอง' : '🟢 ระบบใช้งานจริง'],
+            ['Frontend Version', `${esc(B.version)} (อัปเดต ${thDate(B.date)} ${esc(B.time)} น.)`],
+            ['Backend Version', be ? esc(be) : 'ยังไม่สามารถตรวจสอบได้' + (err ? ` (${esc(err)})` : '')],
+            ['Backend ที่หน้าเว็บต้องการ', esc(req)],
+            ['Apps Script Deployment Version', 'ยังไม่สามารถตรวจสอบได้จากหน้าเว็บ (ดูได้ใน Apps Script → จัดการการทำให้ใช้งานได้)'],
+            ['การเชื่อมต่อฐานข้อมูล', pub ? `✅ เชื่อมต่อได้ (ตอบกลับ ${(ms / 1000).toFixed(1)} วินาที)` : '⛔ เชื่อมต่อไม่ได้'],
+            ['ความเข้ากันได้ของเวอร์ชัน', `<span class="${comp[0]}">${comp[1]}</span>`],
+            ['ไฟล์ในเบราว์เซอร์', newer ? `<span class="vv-warn">⚠️ ใช้ไฟล์เก่าใน Cache (บนเว็บเป็น ${esc(newer)})</span>` : '✅ ไม่พบไฟล์เก่าใน Cache'],
+            ['เวลาที่ตรวจ', new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }) + ' (Asia/Bangkok)']
+        ];
+        show(`<div class="vv-info">
+            <table class="vv-table">${rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('')}</table>
+            <div class="vv-actions"><button type="button" class="va-chip" onclick="vvReload()">↻ โหลดเวอร์ชันล่าสุด</button></div>
+            <h4 class="vv-h">ประวัติเวอร์ชัน (${isTrial() ? 'ระบบทดลอง' : 'ระบบจริง'}) · ล่าสุด → เก่าสุด</h4>
+            <div class="vv-hist">${hist.map(h => `<details class="vv-item" ${h.v === cur ? 'open' : ''}>
+                <summary><b>${esc(h.v)}</b>${h.v === cur ? ' <span class="vv-cur">ใช้งานอยู่</span>' : ''} · ${esc(h.at)} น. · ${esc(h.by)}</summary>
+                <div class="vv-grid"><div><i>Backend</i> ${esc(h.backend)}</div><div><i>Deploy</i> ${esc(h.deploy)}</div>
+                <div><i>สำรองก่อน Deploy</i> ${esc(h.backup)}</div><div><i>Rollback ได้ไปที่</i> ${esc(h.rollback)}</div></div>
+                <div class="vv-ch"><b>เพิ่ม</b>${fmt(h.added)}<b>แก้ไข</b>${fmt(h.changed)}<b>ยกเลิก</b>${fmt(h.removed)}</div>
+                ${h.note ? `<p class="vv-muted">${esc(h.note)}</p>` : ''}</details>`).join('')}</div>
+            <p class="vv-muted">ประวัติจัดทำจากหลักฐานใน git และรายการ Deploy ของ Apps Script · บันทึกเพิ่มทุกครั้งที่ Deploy · ไม่แสดงรหัส Deployment</p>
+        </div>`);
+    };
+
+    document.addEventListener('DOMContentLoaded', () => { vvRenderFooter(); checkCache(); });
+})();

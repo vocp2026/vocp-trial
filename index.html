@@ -117,7 +117,8 @@
     <link rel="stylesheet" href="login.css?v=20261215a">
     <link rel="stylesheet" href="theme.css?v=20261214e">
     <link rel="stylesheet" href="social.css?v=20261215d">
-    <link rel="stylesheet" href="auth.css?v=20261216b">
+    <link rel="stylesheet" href="auth.css?v=20261218b3">
+    <link rel="stylesheet" href="mindful.css?v=20261218b3">
 </head>
 <body class="min-h-screen bg-cream-50 text-earth-800 antialiased selection:bg-sage-100 selection:text-sage-800">
 
@@ -145,7 +146,9 @@
     <script src="dash.js?v=20261217d"></script>
     <script src="social.js?v=20261215d"></script>
     <script src="teachlog.js?v=20261215b"></script>
-    <script src="auth.js?v=20261216b"></script>
+    <script src="auth.js?v=20261218b3"></script>
+    <script src="mindful.js?v=20261218b3"></script>
+    <script src="version.js?v=20261218b3"></script>
     <script src="viewas.js?v=20261218a"></script>
     <script src="admin18.js?v=20261218a"></script>
     <script src="online.js?v=20261217a"></script>
@@ -1107,13 +1110,13 @@
             return false;
         }
         // 18b: แจ้ง "เรียบร้อย" เมื่อลง Google Sheet จริงแล้วเท่านั้น
-        function confirmAfterSave(key, field, msg) {
+        function confirmAfterSave(key, field, msg, after) {
             showToast('กำลังบันทึกเวลา… กรุณาอย่าเพิ่งปิดหน้านี้', 'info');
             const t0 = Date.now();
             const timer = setInterval(() => {
                 const snap = syncSnapshot && syncSnapshot.attendance && syncSnapshot.attendance[key];
                 const now = (appData.attendance || {})[key] || {};
-                if (snap && now[field] && JSON.parse(snap)[field] === now[field]) { clearInterval(timer); showToast(msg); }
+                if (snap && now[field] && JSON.parse(snap)[field] === now[field]) { clearInterval(timer); showToast(msg); if (after) after(JSON.parse(snap)[field]); }
                 else if (Date.now() - t0 > 180000 || !currentSession) clearInterval(timer);
             }, 400);
         }
@@ -1128,7 +1131,8 @@
             const nowStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
             appData.attendance[key] = { ...(appData.attendance[key] || {}), checkInTime: nowStr };
             saveAppData(appData);
-            confirmAfterSave(key, 'checkInTime', `บันทึกเวลาเข้าเรียน (${nowStr}) เรียบร้อยแล้ว`);
+            // 18b3: เปิด Check-in ใจ หลังเวลาลงเซิร์ฟเวอร์แล้วเท่านั้น (แสดงเวลาที่บันทึกจริง · ข้ามได้)
+            confirmAfterSave(key, 'checkInTime', `บันทึกเวลาเข้าเรียน (${nowStr}) เรียบร้อยแล้ว`, t => { if (typeof mfOpen === 'function' && !mfAnswered(sesId, 'in')) mfOpen(sesId, 'in', t); });
             renderApp();
         };
 
@@ -1141,7 +1145,7 @@
             const nowStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
             appData.attendance[key] = { ...(appData.attendance[key] || {}), checkOutTime: nowStr };
             saveAppData(appData);
-            confirmAfterSave(key, 'checkOutTime', `บันทึกเวลาออกเรียน (${nowStr}) เรียบร้อยแล้ว`);
+            confirmAfterSave(key, 'checkOutTime', `บันทึกเวลาออกเรียน (${nowStr}) เรียบร้อยแล้ว`, t => { if (typeof mfOpen === 'function' && !mfAnswered(sesId, 'out')) mfOpen(sesId, 'out', t); });
             renderApp();
         };
 
@@ -5281,6 +5285,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                     ${myAtt.checkOutTime ? `<span class="text-sage-800 font-bold">ออกเรียน: ${escapeHTML(myAtt.checkOutTime)}${myAtt.proxyCheckOutBy ? ` <span class="font-normal text-amber-800">(${escapeHTML(myAtt.proxyCheckOutBy)} เช็กแทน)</span>` : ''}</span>` : ''}
                                     ${timeHistoryButton(currentSession.userId, activeSes.id, myAtt)}
                                 </div>
+                                ${typeof mfCardButtons === 'function' ? `<div>${mfCardButtons(activeSes.id)}</div>` : ''}
                             </div>
                             <div class="flex flex-wrap items-center gap-2.5 shrink-0">
                                 <button type="button" onclick="studentCheckIn('${escapeHTML(activeSes.id)}')" class="px-5 py-3 rounded-xl bg-sage-600 hover:bg-sage-700 text-white font-bold transition shadow-sm">
@@ -5633,6 +5638,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                             </div>
                         </div>
                     </div>
+                    <div class="mb-3"><button type="button" class="va-chip" onclick="vvOpenInfo()">ℹ️ ข้อมูลระบบ · Version History</button></div>
                     <div id="vp-accounts" style="scroll-margin-top:5rem">${renderPasswordManagementSection(role)}</div>
                 </div>
                 `;
@@ -5710,6 +5716,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 let selStart = null, selEnd = null;
                 try { selStart = active.selectionStart; selEnd = active.selectionEnd; } catch (_) {}
                 root.innerHTML = currentSession ? renderWorkspace() : renderLoginScreen();
+                if (typeof vvRenderFooter === 'function') vvRenderFooter(); // 18b3: Footer เวอร์ชันทุกหน้า
                 if (focusId) {
                     const el = document.getElementById(focusId);
                     if (el) {
