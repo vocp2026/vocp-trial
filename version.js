@@ -3,11 +3,18 @@
  * - Admin: เมนู "ข้อมูลระบบ" (Frontend/Backend/ความเข้ากันได้/Version History)
  * - ตรวจไฟล์เก่าใน Cache: เทียบกับ version.json (ขอครั้งเดียวต่อการเปิดหน้า · ไม่เรียก Apps Script)
  */
-window.VOCP_BUILD = { version: '18b4', date: '2026-12-18', time: '13:23', backend: '2026-12-18b4' };
+window.VOCP_BUILD = { version: '18b5', date: '2026-12-18', time: '23:45', backend: '2026-12-18b5' };
 
 /* ประวัติเวอร์ชัน (ล่าสุด → เก่าสุด) · env: real = ระบบจริง, trial = ระบบทดลอง
  * หลักฐาน: git commit ใน repo vocp-groups / รายการ Deploy ของ Apps Script · รายการที่ไม่มีหลักฐานชัดระบุไว้ใน note */
 window.VOCP_HISTORY = [
+    { v: '18b5', env: 'trial', at: '2026-12-18 23:50', by: 'Claude Code ตามคำสั่งผู้ดูแลระบบ', backend: '2026-12-18b5', deploy: 'Apps Script ระบบทดลอง (URL เดิม)',
+      backup: 'git commit 18b4 + ไฟล์ระบบจริง 18b4', rollback: '18b4',
+      added: ['ชั่วโมงส่วนที่ 2 กรณีพิเศษรายคาบ (Admin ตั้ง · ต้องมีเวลา Zoom เป็นหลักฐาน · เลือกผู้ไม่ได้รับ · บันทึก Audit Log)'],
+      changed: ['อ่านรายงาน Zoom แบบใหม่ที่มีคอลัมน์ Host name/Host email ได้ถูกต้อง (เดิมอ่านชื่อโฮสต์แทนผู้เข้าร่วม)'], removed: [] },
+    { v: '18b4', env: 'real', at: '2026-12-18 19:26', by: 'Claude Code ตามคำสั่งผู้ดูแลระบบ', backend: '2026-12-18b4', deploy: 'Apps Script เวอร์ชัน 14 (URL เดิม) · GitHub Pages main e85696e',
+      backup: 'สำเนา Google Sheet 18.12.69 19.05 + JSON 18:48 + โค้ดเดิม 15c', rollback: '15c (Apps Script เวอร์ชัน 13)', current: true,
+      added: ['เปิดบัญชีด้วย Welcome Email · รหัสผ่านแฮช · ยกเลิกรหัสกลาง', 'Mindful Check-in/out ใจ', 'นำเข้าเวลา Zoom', 'ข้อมูลเวอร์ชันและ Audit Log'], changed: [], removed: ['รหัสเริ่มต้นกลาง 1234/P123'] },
     { v: '18b4', env: 'trial', at: '2026-12-18 13:25', by: 'Claude Code ตามคำสั่งผู้ดูแลระบบ', backend: '2026-12-18b4', deploy: 'Apps Script เวอร์ชัน 9 (URL เดิม)',
       backup: 'ไฟล์หน้าเว็บ/โค้ด 18b3 + git tag backup-before-18b4', rollback: '18b3 (Apps Script เวอร์ชัน 8)',
       added: ['นำเข้าเวลาเรียนจาก Zoom (Participants Report CSV) อ่านไฟล์ในเครื่อง ไม่อัปโหลดไฟล์', 'จับคู่นักศึกษาจากอีเมล/รหัสในชื่อ/ชื่อ-นามสกุล · จับคู่ไม่ได้ให้ Admin เลือกและจำไว้',
@@ -35,7 +42,7 @@ window.VOCP_HISTORY = [
       backup: '—', rollback: '—',
       added: ['เปิดระบบทดลองครั้งแรก · บัญชีปลอดภัย (รหัสผ่านแฮช) · ตั้งรหัสครั้งแรก · ลืมรหัสผ่านทางอีเมล · View as Student'], changed: [], removed: [] },
     { v: '15c', env: 'real', at: '2026-12-15 01:43', by: 'ผู้ดูแลระบบ (บัญชี vocp2026)', backend: '2026-12-15c', deploy: 'GitHub Pages (main f11fa8c) · Apps Script ของบัญชีเจ้าของระบบจริง',
-      backup: 'ไม่มีบันทึก', rollback: '14 (git d7aea63)', current: true,
+      backup: 'ไม่มีบันทึก', rollback: '14 (git d7aea63)',
       added: ['โปรไฟล์อาจารย์ · โปรไฟล์และคำอวยพรวันเกิด · ลงชื่อเข้าสอนพร้อมอาจารย์พิเศษ'], changed: ['หน้า Login ใหม่ · ชั่วโมงปฏิบัติในคาบ 50%'], removed: [] },
     { v: '14', env: 'real', at: '2026-12-14 02:33', by: 'ผู้ดูแลระบบ (บัญชี vocp2026)', backend: '2026-12-14', deploy: 'GitHub Pages', backup: 'ไม่มีบันทึก', rollback: '13',
       added: ['Dashboard ทุกบทบาท · ธีม VOCP Learning Space · ฝึกให้การปรึกษา'], changed: ['รองรับมือถือ'], removed: [] },

@@ -429,7 +429,7 @@
         let lastDataVer = ''; // 18a: เลขรุ่นข้อมูลจากเซิร์ฟเวอร์ — รีเฟรชอัตโนมัติไม่ต้องโหลดใหม่ถ้าไม่มีอะไรเปลี่ยน
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-18b4';
+        const REQUIRED_SERVER_VERSION = '2026-12-18b5';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';
@@ -2134,8 +2134,12 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             const z = rec.__zoom;
             if (z) {
                 const attended = Math.max(0, Number(z.minutes) || 0);
-                const mins = Math.min(CLASS_PRACTICE_MAX_MIN, Math.floor(attended * CLASS_PRACTICE_RATE));
-                return Object.assign(out(!mins ? 'zero' : mins >= CLASS_PRACTICE_MAX_MIN ? 'full' : 'partial', attended, mins), { source: 'zoom', ivs: (z.intervals || []).map(x => [Number(x[0]), Number(x[1])]) });
+                const normal = Math.min(CLASS_PRACTICE_MAX_MIN, Math.floor(attended * CLASS_PRACTICE_RATE));
+                // 18b5: ชั่วโมงกรณีพิเศษรายคาบ (Admin ตั้ง) แทนสูตรปกติ เฉพาะผู้มีเวลา Zoom และไม่อยู่ในรายชื่อยกเว้น · ไม่บวกเพิ่ม
+                const sp = (((appData.zoom || {}).practiceSpecial) || {})[ses.id];
+                const special = sp && attended > 0 && (sp.exclude || []).indexOf(z.studentId) < 0 ? Math.min(CLASS_PRACTICE_MAX_MIN, Math.max(0, Math.floor(Number(sp.minutes) || 0))) : null;
+                const mins = special != null ? special : normal;
+                return Object.assign(out(!mins ? 'zero' : mins >= CLASS_PRACTICE_MAX_MIN ? 'full' : 'partial', attended, mins), { source: 'zoom', special: special != null, normalMins: normal, specialReason: special != null ? String(sp.reason || '') : '', ivs: (z.intervals || []).map(x => [Number(x[0]), Number(x[1])]) });
             }
             if (a == null && b == null) return out('none');
             if (a == null || b == null) return out(classTimeOverdue(ses) ? 'pending' : 'open');
@@ -2157,7 +2161,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                     const net = ivs.reduce((t, iv) => t + pmLen(pmMinus(iv, cov[d])), 0);
                     cov[d] = pmMerge((cov[d] || []).concat(ivs));
                     if (net < r.attended) {
-                        const mins = Math.min(CLASS_PRACTICE_MAX_MIN, Math.floor(net * CLASS_PRACTICE_RATE));
+                        const mins = r.special ? (net > 0 ? r.mins : 0) : Math.min(CLASS_PRACTICE_MAX_MIN, Math.floor(net * CLASS_PRACTICE_RATE));
                         Object.assign(r, { dupMinutes: r.attended - net, attended: net, mins, status: !mins ? 'dup' : mins >= CLASS_PRACTICE_MAX_MIN ? 'full' : 'partial' });
                     }
                 }
@@ -2751,7 +2755,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 open: pill('bg-gray-100 text-gray-700', 'ยังไม่ครบเข้า-ออก'),
                 pending: pill('bg-amber-100 text-amber-900', `⏳ รอยืนยันเวลา${x.rec.checkInTime ? 'ออก' : 'เข้า'}`),
                 dup: pill('bg-gray-100 text-gray-700', 'เวลาซ้ำกับคาบอื่นในวันเดียวกัน ไม่นับซ้ำ')
-            }[x.status] || '<span class="text-gray-400">-</span>') + (x.dupMinutes && x.status !== 'dup' ? `<div class="text-[11px] text-gray-600">ไม่นับ ${fmtHM(x.dupMinutes)} ที่ซ้ำกับคาบอื่น</div>` : '') + (x.source === 'zoom' ? `<div class="text-[11px] text-sky-800">🎥 จากเวลา Zoom ${fmtHM(x.attended)}</div>` : '');
+            }[x.status] || '<span class="text-gray-400">-</span>') + (x.dupMinutes && x.status !== 'dup' ? `<div class="text-[11px] text-gray-600">ไม่นับ ${fmtHM(x.dupMinutes)} ที่ซ้ำกับคาบอื่น</div>` : '') + (x.source === 'zoom' ? `<div class="text-[11px] text-sky-800">🎥 จากเวลา Zoom ${fmtHM(x.attended)}</div>` : '') + (x.special ? `<div class="text-[11px] text-amber-800">⭐ กรณีพิเศษ${x.specialReason ? ': ' + escapeHTML(x.specialReason) : ''} (เกณฑ์ปกติ ${fmtHM(x.normalMins)})</div>` : '');
             return `
             <div class="bg-white p-5 rounded-2xl border-2 border-teal-200 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cream-200 pb-3">

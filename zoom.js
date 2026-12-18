@@ -30,9 +30,11 @@
         for (let i = 0; i < Math.min(rows.length, 40); i++) {
             const h = rows[i].map(x => x.toLowerCase());
             const idx = re => h.findIndex(x => re.test(x));
+            // 18b5: รายงานแบบใหม่มีคอลัมน์ของห้องประชุม (Host name / Host email) อยู่ก่อน · เลือกคอลัมน์ของผู้เข้าร่วม ไม่ใช่ของโฮสต์
+            const pidx = re => { const k = h.findIndex(x => re.test(x) && !/host|โฮสต์|ผู้จัด|topic|หัวข้อ/.test(x)); return k >= 0 ? k : idx(re); };
             const join = idx(/join time|เวลาเข้าร่วม|เข้าร่วม/), leave = idx(/leave time|เวลาออก|ออกจาก/);
             if (join >= 0 && leave >= 0 && join !== leave) {
-                return { header: i, name: idx(/name|ชื่อ/), email: idx(/e-?mail|อีเมล/), join, leave };
+                return { header: i, name: pidx(/name|ชื่อ/), email: pidx(/e-?mail|อีเมล/), join, leave };
             }
         }
         return null;
@@ -161,6 +163,7 @@
     }
     const zoomData = () => appData.zoom || { zoomAttendance: {}, zoomImports: {}, zoomAliases: {} };
     const sessions = () => (appData.sessions || []).filter(s => s.date && s.date <= getTodayISO()).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+    const specialOf = sesId => ((zoomData().practiceSpecial || {})[sesId]) || null;
     const stName = id => { const s = (appData.students || []).find(x => x.id === id); return s ? `${s.code} ${s.name}` : id; };
 
     window.zmOpen = function () {
@@ -180,7 +183,9 @@
             <label class="zm-l">คาบเรียน
                 <select id="zm-ses" onchange="zmSetSes(this.value)">${list.map(s => `<option value="${esc(s.id)}" ${s.id === zs.sesId ? 'selected' : ''}>${esc(s.date)} · ${esc(s.time || '')} · ${esc(String(s.title || '').slice(0, 40))}${imps[s.id] ? ' ✓ มี Zoom' : ''}</option>`).join('')}</select></label>
             ${imp ? `<div class="zm-imp">นำเข้าแล้ว ${esc(new Date(imp.importedAt).toLocaleString('th-TH'))} · ${esc(imp.fileName)} · จับคู่ ${esc(imp.matched)} คน · ไม่พบ ${esc(imp.unmatched)} รายการ
-                <button type="button" class="va-chip" onclick="zmCompare('${esc(zs.sesId)}')">📊 ดูผลเทียบ</button> <button type="button" class="va-chip" onclick="zmDelete('${esc(zs.sesId)}')">🗑 ลบข้อมูล Zoom ของคาบนี้</button></div>` : ''}
+                <button type="button" class="va-chip" onclick="zmCompare('${esc(zs.sesId)}')">📊 ดูผลเทียบ</button> <button type="button" class="va-chip" onclick="zmDelete('${esc(zs.sesId)}')">🗑 ลบข้อมูล Zoom ของคาบนี้</button>
+                <div class="zm-sp">${specialOf(zs.sesId) ? `⭐ ชั่วโมงกรณีพิเศษ ${esc(specialOf(zs.sesId).minutes)} นาที · ${esc(specialOf(zs.sesId).reason)} · ไม่ให้ ${(specialOf(zs.sesId).exclude || []).length} คน` : 'ใช้เกณฑ์ปกติ (50% ไม่เกิน 90 นาที)'}
+                <button type="button" class="va-chip" onclick="zmSpecial('${esc(zs.sesId)}')">⭐ ${specialOf(zs.sesId) ? 'แก้ไข' : 'ตั้ง'}ชั่วโมงกรณีพิเศษ</button></div></div>` : ''}
             <label class="zm-l">ไฟล์ CSV <input id="zm-file" type="file" accept=".csv,text/csv" onchange="zmRead(this)"></label>
             <div id="zm-out">${zs.res ? zmPreview(ses) : ''}</div></div>`);
     }
@@ -212,6 +217,8 @@
             const used = zoom != null ? zoom : checkMin;
             o.hours = used == null ? null : Math.min(CLASS_PRACTICE_MAX_MIN, Math.floor(used * CLASS_PRACTICE_RATE));
             o.source = zoom != null ? 'Zoom' : checkMin != null ? 'เช็กชื่อ' : '–';
+            const sp = specialOf(ses.id); // 18b5: ชั่วโมงกรณีพิเศษ (แสดงผล ไม่แก้เวลา Zoom)
+            if (sp && zoom > 0 && (sp.exclude || []).indexOf(st.id) < 0) { o.hours = Math.min(CLASS_PRACTICE_MAX_MIN, Math.floor(Number(sp.minutes) || 0)); o.source = 'Zoom · ⭐ กรณีพิเศษ'; }
             return o;
         });
     }
@@ -307,5 +314,55 @@
             const z = zoomData(); (d.removed || []).forEach(k => delete z.zoomAttendance[k]); delete z.zoomImports[sesId];
             showToast('ลบข้อมูล Zoom ของคาบนี้แล้ว'); zmRender(); if (typeof renderApp === 'function') setTimeout(renderApp, 0);
         } catch (e) { showToast(e.message, 'error'); }
+    };
+    /* 18b5: ชั่วโมงส่วนที่ 2 กรณีพิเศษรายคาบ — Admin เลือกผู้ได้รับจากผู้ที่มีเวลา Zoom ของคาบ · ไม่แก้/ไม่สร้างเวลา Zoom */
+    const SPECIAL_SHORT_MIN = 60; // อยู่ในคาบน้อยกว่านี้ = ไม่ติ๊กให้ก่อน (ให้ Admin พิจารณาเอง)
+    window.zmSpecial = function (sesId) {
+        if (!currentSession || currentSession.role !== 'admin') return;
+        const ses = (appData.sessions || []).find(s => s.id === sesId); if (!ses) return;
+        const ent = savedEntries(sesId), sp = specialOf(sesId), ex = new Set((sp && sp.exclude) || []);
+        const [w0, w1] = sessionWindow(ses);
+        const rows = Object.keys(ent).map(sid => { const st = (appData.students || []).find(s => s.id === sid) || { id: sid, code: sid, name: '' }; return { st, min: Z.clipLen(ent[sid].intervals, w0, w1) }; })
+            .filter(r => r.min > 0).sort((a, b) => String(a.st.code).localeCompare(String(b.st.code)));
+        const on = r => sp ? !ex.has(r.st.id) : r.min >= SPECIAL_SHORT_MIN;
+        modal(`<div class="zm"><p><b>⭐ ชั่วโมงส่วนที่ 2 กรณีพิเศษ</b> · ${esc(ses.date)} · ${esc(ses.title || '')}</p>
+            <p class="zm-note">ผู้ที่ติ๊กได้ชั่วโมงตามที่กำหนดแทนสูตร 50% · ไม่ติ๊ก = ใช้เกณฑ์ปกติ · ผู้ไม่มีเวลา Zoom ของคาบนี้ไม่อยู่ในรายการ (คิดตามปกติ) · เวลา Zoom จริงยังเก็บไว้เป็นหลักฐาน · แทนค่า ไม่บวกเพิ่ม · บันทึกใน Audit Log</p>
+            <label class="zm-l">จำนวนนาที (1–90) <input id="zsp-min" type="number" min="1" max="90" value="${esc(sp ? sp.minutes : 90)}"></label>
+            <label class="zm-l">เหตุผล <input id="zsp-reason" type="text" maxlength="200" value="${esc(sp ? sp.reason : '')}" placeholder="เช่น วันเปิดระบบ อนุโลมมาสาย/ออกก่อน"></label>
+            <p class="zm-note">มีเวลา Zoom ${rows.length} คน · น้อยกว่า ${SPECIAL_SHORT_MIN} นาทีไม่ติ๊กให้ก่อน (โปรดพิจารณา) <button type="button" class="va-chip" onclick="document.querySelectorAll('.zsp-c').forEach(c=>c.checked=true)">ติ๊กทั้งหมด</button></p>
+            <div class="va-table-wrap zm-tw"><table class="va-table zm-t"><thead><tr><th>ได้รับ</th><th>นักศึกษา</th><th>Zoom ในคาบ (นาที)</th><th>เกณฑ์ปกติ</th></tr></thead><tbody>
+            ${rows.map(r => `<tr class="${r.min < SPECIAL_SHORT_MIN ? 'zm-flag' : ''}"><td data-label="ได้รับ"><input type="checkbox" class="zsp-c" value="${esc(r.st.id)}" ${on(r) ? 'checked' : ''}></td>
+                <td data-label="นักศึกษา"><code>${esc(r.st.code)}</code> ${esc(r.st.name)}</td><td data-label="Zoom">${r.min}${r.min < SPECIAL_SHORT_MIN ? ' <span class="va-badge va-b-amber">เข้าชั่วครู่</span>' : ''}</td>
+                <td data-label="เกณฑ์ปกติ">${fmtHM(Math.min(CLASS_PRACTICE_MAX_MIN, Math.floor(r.min * CLASS_PRACTICE_RATE)))}</td></tr>`).join('')}</tbody></table></div>
+            <div class="va-msg" id="zsp-msg"></div>
+            <div class="va-actions"><button type="button" class="va-secondary" onclick="zmOpen()">← กลับ</button>
+            ${sp ? `<button type="button" class="va-secondary" onclick="zmSpecialSave('${esc(sesId)}', true)">ยกเลิกกรณีพิเศษ</button>` : ''}
+            <button type="button" id="zsp-save" class="va-primary" onclick="zmSpecialSave('${esc(sesId)}', false)">บันทึกกรณีพิเศษ</button></div></div>`);
+    };
+    window.zmSpecialSave = async function (sesId, remove) {
+        const btn = document.getElementById('zsp-save'), msg = document.getElementById('zsp-msg');
+        if (btn && btn.disabled) return;
+        const body = { sessionId: sesId };
+        if (remove) { if (!confirm('ยกเลิกชั่วโมงกรณีพิเศษของคาบนี้? ทุกคนจะกลับไปใช้เกณฑ์ปกติ')) return; body.remove = true; }
+        else {
+            body.minutes = Number((document.getElementById('zsp-min') || {}).value);
+            body.reason = String((document.getElementById('zsp-reason') || {}).value || '').trim();
+            if (!body.reason) { if (msg) { msg.className = 'va-msg is-err'; msg.textContent = 'กรุณาระบุเหตุผล'; } return; }
+            body.exclude = [...document.querySelectorAll('.zsp-c')].filter(c => !c.checked).map(c => c.value);
+        }
+        if (btn) { btn.disabled = true; btn.textContent = 'กำลังบันทึก…'; }
+        try {
+            const d = await lmsCall('lmsPracticeSpecial', body);
+            const z = appData.zoom = appData.zoom || { zoomAttendance: {}, zoomImports: {}, zoomAliases: {} };
+            z.practiceSpecial = z.practiceSpecial || {};
+            if (d.removed) delete z.practiceSpecial[sesId]; else z.practiceSpecial[sesId] = d.record;
+            showToast(remove ? 'ยกเลิกกรณีพิเศษแล้ว' : 'บันทึกชั่วโมงกรณีพิเศษแล้ว', 'success');
+            zs = zs || {}; zs.sesId = sesId; zs.res = null; zs.pick = {}; zmRender();
+            if (typeof renderApp === 'function') setTimeout(renderApp, 0);
+        } catch (e) {
+            if (e.auth) { closeModal(); handleAuthExpired(e.message); return; }
+            if (msg) { msg.className = 'va-msg is-err'; msg.textContent = e.message; }
+            if (btn) { btn.disabled = false; btn.textContent = 'ลองอีกครั้ง'; }
+        }
     };
 })();

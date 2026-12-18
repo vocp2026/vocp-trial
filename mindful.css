@@ -93,6 +93,7 @@ body.mf-lock { overflow: hidden; }
 .zm-l { display: block; margin: .6rem 0; font-weight: 600; }
 .zm-l select, .zm-l input { display: block; width: 100%; margin-top: .25rem; padding: .5rem; border: 1px solid #cbd5c0; border-radius: .6rem; font-weight: 400; background: #fff; }
 .zm-imp { background: #eef6ea; border-radius: .6rem; padding: .5rem .7rem; margin: .5rem 0; font-size: .8rem; }
+.zm-sp { margin-top: .4rem; padding-top: .4rem; border-top: 1px dashed #c9dcc0; }
 .zm-sum { margin: .6rem 0; }
 .zm-un { background: #fff7e6; border: 1px solid #f0d9a8; border-radius: .7rem; padding: .6rem; margin: .5rem 0; }
 .zm-ur { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: space-between; padding: .35rem 0; border-top: 1px dashed #ead7ae; }
