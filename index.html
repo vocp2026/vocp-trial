@@ -425,7 +425,7 @@
         let lastDataVer = ''; // 18a: เลขรุ่นข้อมูลจากเซิร์ฟเวอร์ — รีเฟรชอัตโนมัติไม่ต้องโหลดใหม่ถ้าไม่มีอะไรเปลี่ยน
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-18a';
+        const REQUIRED_SERVER_VERSION = '2026-12-18b2';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';
@@ -1135,6 +1135,9 @@
         window.studentCheckOut = function(sesId) {
             if (!currentSession || !selfCheckAllowed(sesId, 'ออก')) return;
             const key = `${currentSession.userId}_${sesId}`;
+            // 18b2: เช็กออกแล้วกดซ้ำไม่ทับเวลาเดิม
+            const hadOut = (appData.attendance[key] || {}).checkOutTime;
+            if (hadOut) return showToast(`เช็กชื่อออกเรียนแล้วเวลา ${hadOut} — หากต้องแก้ไข กรุณาแจ้งอาจารย์ TA หรือสังฆมิตตา`, 'info');
             const nowStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
             appData.attendance[key] = { ...(appData.attendance[key] || {}), checkOutTime: nowStr };
             saveAppData(appData);
@@ -2129,10 +2132,23 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             const mins = Math.min(CLASS_PRACTICE_MAX_MIN, Math.floor(attended * CLASS_PRACTICE_RATE));
             return out(!mins ? 'zero' : mins >= CLASS_PRACTICE_MAX_MIN ? 'full' : 'partial', attended, mins);
         }
+        // 18b2: คาบที่วันและเวลาทับกัน (เช่น คาบซ้ำในตาราง) นับเวลาที่ทับกันเพียงครั้งเดียว
         function classPracticeRows(sid) {
+            const cov = {};
             return classSessionsForPractice().map(ses => {
                 const rec = attRecord(sid, ses.id);
-                return Object.assign({ ses, rec }, classPracticeCalc(ses, rec));
+                const r = classPracticeCalc(ses, rec);
+                if (r.attended > 0) {
+                    const [w0, w1] = sessionWindow(ses), d = String(ses.date || '');
+                    const iv = [Math.max(parseClockMinutes(rec.checkInTime), w0), Math.min(parseClockMinutes(rec.checkOutTime), w1)];
+                    const net = pmLen(pmMinus(iv, cov[d]));
+                    cov[d] = pmMerge((cov[d] || []).concat([iv]));
+                    if (net < r.attended) {
+                        const mins = Math.min(CLASS_PRACTICE_MAX_MIN, Math.floor(net * CLASS_PRACTICE_RATE));
+                        Object.assign(r, { dupMinutes: r.attended - net, attended: net, mins, status: !mins ? 'dup' : mins >= CLASS_PRACTICE_MAX_MIN ? 'full' : 'partial' });
+                    }
+                }
+                return Object.assign({ ses, rec }, r);
             });
         }
         function retreatMinutes(r) { return Math.max(0, Number(r.days) || 0) * PRACTICE_DAY_MIN + Math.max(0, Number(r.hours) || 0) * 60; }
@@ -2247,7 +2263,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             if (isSanghaUser() && !own) return;
             const apply = base => {
                 const o = Object.assign({}, base);
-                Object.values(CHECKIN_FIELDS).flat().forEach(f => { if (rec[f]) o[f] = rec[f]; else delete o[f]; });
+                Object.values(CHECKIN_FIELDS).flat().concat(['timeHistory']).forEach(f => { if (rec[f]) o[f] = rec[f]; else delete o[f]; });
                 if (rec.teacherStatus && !o.teacherStatus) ['teacherStatus', 'teacherNote', 'markedBy', 'markedAt'].forEach(f => { if (rec[f] !== undefined) o[f] = rec[f]; });
                 return o;
             };
@@ -2256,13 +2272,36 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             appData.attendance[key] = apply(appData.attendance[key] || {});
             if (snap) snap[key] = JSON.stringify(apply(base));
         }
-        async function sendClassTimes(sesId, entries, onlyEmpty) {
+        // 18b2: แก้หรือล้างเวลาที่มีอยู่แล้วต้องใส่เหตุผล (เก็บในประวัติการแก้ไข)
+        function askTimeReason(n) {
+            const r = prompt(`เหตุผลที่แก้ไขหรือล้างเวลาเดิม${n > 1 ? ` (${n} คน)` : ''} — จำเป็นต้องระบุ เช่น "นักศึกษาแจ้งว่ากดผิด" หรือ "ตรวจกับ Zoom แล้ว"`, '');
+            if (r === null) return null;
+            if (!r.trim()) { showToast('กรุณาระบุเหตุผลการแก้ไขเวลา', 'error'); return null; }
+            return r.trim().slice(0, 200);
+        }
+        function timeHistoryButton(sid, sesId, rec) {
+            const h = ((rec || checkinRec(sid, sesId)).timeHistory) || [];
+            if (!h.length) return '';
+            return `<button type="button" onclick="showTimeHistory('${escapeHTML(sid)}', '${escapeHTML(sesId)}')" class="block text-[11px] font-semibold text-sky-800 underline">🕘 ประวัติแก้ไขเวลา (${h.length})</button>`;
+        }
+        window.showTimeHistory = function(sid, sesId) {
+            const rec = (isSanghaUser() ? attRecord(sid, sesId) : checkinRec(sid, sesId)) || {};
+            const h = (rec.timeHistory || []).slice().reverse();
+            const ses = (appData.sessions || []).find(x => x.id === sesId) || {};
+            const role = { admin: 'Admin', teacher: 'อาจารย์', ta: 'TA', sangha: 'สังฆมิตตา', student: 'นักศึกษา' };
+            openModal('ประวัติการแก้ไขเวลาเข้า-ออก', `<p class="text-gray-600 mb-3">${formatThaiDate(ses.date)} • ${escapeHTML(ses.title || '')}</p>
+                <div class="space-y-2">${h.map(x => `<div class="p-3 rounded-xl bg-cream-50 border border-cream-200">
+                    <div class="font-bold text-earth-800">เวลา${x.field === 'out' ? 'ออก' : 'เข้า'}: ${escapeHTML(x.from || '(ว่าง)')} → ${escapeHTML(x.to || '(ล้าง)')}</div>
+                    <div class="text-gray-700">โดย ${escapeHTML(x.by || '-')} (${escapeHTML(role[x.role] || x.role || '-')}) • ${escapeHTML(new Date(x.at).toLocaleString('th-TH'))}</div>
+                    ${x.reason ? `<div class="text-gray-700">เหตุผล: ${escapeHTML(x.reason)}</div>` : ''}</div>`).join('') || '<p class="text-gray-500">ยังไม่มีประวัติ</p>'}</div>`);
+        };
+        async function sendClassTimes(sesId, entries, onlyEmpty, reason) {
             if (checkinBusy) return null;
             if (!canCheckinFor(sesId)) { denySession(); return null; }
             if (serverVersion !== null && serverVersion < '2026-12-13') { showToast('ส่วนนี้ใช้ได้เมื่อผู้ดูแลระบบอัปเดต Apps Script เป็นเวอร์ชัน 2026-12-13', 'error'); return null; }
             checkinBusy = true; renderApp();
             try {
-                const r = await lmsCall('lmsSetClassTimes', { sessionId: sesId, entries, onlyEmpty: !!onlyEmpty });
+                const r = await lmsCall('lmsSetClassTimes', { sessionId: sesId, entries, onlyEmpty: !!onlyEmpty, reason: reason || '' });
                 Object.keys(r.records || {}).forEach(k => mergeCheckinRecord(k, r.records[k]));
                 return r;
             } catch (e) {
@@ -2282,7 +2321,9 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             });
             const t = w => { const v = entry[CHECKIN_FIELDS[w][0]]; return parseClockMinutes(v !== undefined ? v : rec[CHECKIN_FIELDS[w][0]]); };
             if (t('in') != null && t('out') != null && t('out') <= t('in')) return showToast('เวลาออกต้องหลังเวลาเข้า', 'error');
-            const r = await sendClassTimes(sesId, [entry], false);
+            let reason = '';
+            if (['in', 'out'].some(w => entry[CHECKIN_FIELDS[w][0]] !== undefined && rec[CHECKIN_FIELDS[w][0]])) { reason = askTimeReason(1); if (!reason) return; }
+            const r = await sendClassTimes(sesId, [entry], false, reason);
             if (!r) return;
             ['in', 'out'].forEach(w => delete checkinDraft[`${sid}_${sesId}_${w}`]);
             showToast(r.denied ? 'ล้างได้เฉพาะเวลาที่บันทึกแทนไว้ (เวลาที่นักศึกษาเช็กเอง แก้ไขได้แต่ล้างไม่ได้)' : 'บันทึกเวลาแล้ว', r.denied ? 'error' : 'success');
@@ -2303,14 +2344,15 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             if (!ids.length) return showToast('กรุณาติ๊กเลือกนักศึกษาก่อน', 'error');
             if (!checkinBulk.in && !checkinBulk.out) return showToast('กรุณาใส่เวลาเข้าหรือเวลาออก', 'error');
             if (checkinBulk.in && checkinBulk.out && checkinBulk.out <= checkinBulk.in) return showToast('เวลาออกต้องหลังเวลาเข้า', 'error');
-            if (checkinBulk.overwrite && !confirm(`เขียนทับเวลาเดิมของนักศึกษาที่เลือก ${ids.length} คน?`)) return;
+            let reason = '';
+            if (checkinBulk.overwrite) { if (!confirm(`เขียนทับเวลาเดิมของนักศึกษาที่เลือก ${ids.length} คน?`)) return; reason = askTimeReason(ids.length); if (!reason) return; }
             const entries = ids.map(studentId => {
                 const e = { studentId };
                 if (checkinBulk.in) e.checkInTime = checkinBulk.in;
                 if (checkinBulk.out) e.checkOutTime = checkinBulk.out;
                 return e;
             });
-            const r = await sendClassTimes(sesId, entries, !checkinBulk.overwrite);
+            const r = await sendClassTimes(sesId, entries, !checkinBulk.overwrite, reason);
             if (!r) return;
             checkinPicked = new Set();
             showToast(`บันทึกเวลาแล้ว ${r.changed} คน${r.kept ? ` · คงเวลาเดิมไว้ ${r.kept} ช่อง` : ''}`);
@@ -2351,7 +2393,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             if (!v) return showToast('กรุณาใส่เวลา', 'error');
             const other = parseClockMinutes(checkinRec(sid, sesId)[CHECKIN_FIELDS[which === 'out' ? 'in' : 'out'][0]]);
             if (other != null && (which === 'out' ? parseClockMinutes(v) <= other : parseClockMinutes(v) >= other)) return showToast('เวลาออกต้องหลังเวลาเข้า', 'error');
-            const r = await sendClassTimes(sesId, [{ studentId: sid, [CHECKIN_FIELDS[which][0]]: v }], true);
+            const r = await sendClassTimes(sesId, [{ studentId: sid, [CHECKIN_FIELDS[which][0]]: v }], true, 'ยืนยันเวลา (นักศึกษาลืมเช็กชื่อ' + (which === 'out' ? 'ออก)' : 'เข้า)'));
             if (!r) return;
             delete confirmDraft[`${sid}_${sesId}`];
             showToast(r.changed ? 'ยืนยันเวลาแล้ว ระบบคำนวณชั่วโมงให้อัตโนมัติ' : 'มีผู้ยืนยันเวลานี้ไว้แล้ว', r.changed ? 'success' : 'info');
@@ -2694,8 +2736,9 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 absent: pill('bg-gray-100 text-gray-700', `${escapeHTML(x.rec.teacherStatus || '')} ไม่นับชั่วโมง`),
                 before: x.rec.checkInTime || x.rec.checkOutTime ? pill('bg-gray-100 text-gray-700', 'ก่อนวันเริ่มนับ') : '<span class="text-gray-400">ก่อนวันเริ่มนับ</span>',
                 open: pill('bg-gray-100 text-gray-700', 'ยังไม่ครบเข้า-ออก'),
-                pending: pill('bg-amber-100 text-amber-900', `⏳ รอยืนยันเวลา${x.rec.checkInTime ? 'ออก' : 'เข้า'}`)
-            }[x.status] || '<span class="text-gray-400">-</span>');
+                pending: pill('bg-amber-100 text-amber-900', `⏳ รอยืนยันเวลา${x.rec.checkInTime ? 'ออก' : 'เข้า'}`),
+                dup: pill('bg-gray-100 text-gray-700', 'เวลาซ้ำกับคาบอื่นในวันเดียวกัน ไม่นับซ้ำ')
+            }[x.status] || '<span class="text-gray-400">-</span>') + (x.dupMinutes && x.status !== 'dup' ? `<div class="text-[11px] text-gray-600">ไม่นับ ${fmtHM(x.dupMinutes)} ที่ซ้ำกับคาบอื่น</div>` : '');
             return `
             <div class="bg-white p-5 rounded-2xl border-2 border-teal-200 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cream-200 pb-3">
@@ -2734,7 +2777,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                     <td class="p-2.5">${cell('in')}</td>
                                     <td class="p-2.5">${cell('out')}</td>
                                     <td class="p-2.5 font-bold ${x.mins ? 'text-teal-800' : 'text-gray-400'}">${x.mins ? `${fmtHM(x.mins)}<div class="text-[11px] font-normal text-gray-600">เรียนจริง ${fmtHM(x.attended)}</div>` : x.status === 'none' || x.status === 'before' ? '-' : '0 นาที'}</td>
-                                    <td class="p-2.5 space-y-1">${statusPill(x)}${can ? checkinSaveButton(sid, x.ses.id) : ''}</td>
+                                    <td class="p-2.5 space-y-1">${statusPill(x)}${can ? checkinSaveButton(sid, x.ses.id) : ''}${timeHistoryButton(sid, x.ses.id, x.rec)}</td>
                                 </tr>`;
                             }).join('')}
                         </tbody>
@@ -3542,7 +3585,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                 <tr class="hover:bg-cream-50/70 align-top">
                                     <td class="p-3 text-gray-500">${canTime ? checkinPickBox(st) : i + 1}</td>
                                     <td class="p-3 font-semibold text-earth-800">${escapeHTML(st.code)} • ${escapeHTML(st.name)}</td>
-                                    <td class="p-3 space-y-1">${timeCell('in', 'เข้า')}${timeCell('out', 'ออก')}${canTime ? checkinSaveButton(st.id, ses.id) : ''}</td>
+                                    <td class="p-3 space-y-1">${timeCell('in', 'เข้า')}${timeCell('out', 'ออก')}${canTime ? checkinSaveButton(st.id, ses.id) : ''}${timeHistoryButton(st.id, ses.id)}</td>
                                     <td class="p-3">${editable ? `<div class="flex flex-wrap gap-1.5">
                                         ${ATT_STATUSES.map(a => `<button type="button" onclick="teacherMarkAttendance('${stid}', '${sid}', '${a.v}')" class="px-3 py-1.5 rounded-lg border font-bold transition ${rec.teacherStatus === a.v ? a.on : a.off}">${a.v}</button>`).join('')}
                                     </div>` : (rec.teacherStatus ? `<span class="px-3 py-1 rounded-lg border font-bold ${(ATT_STATUSES.find(a => a.v === rec.teacherStatus) || ATT_STATUSES[0]).on}">${escapeHTML(rec.teacherStatus)}</span>` : '<span class="text-gray-400">ยังไม่บันทึก</span>')}
@@ -5236,6 +5279,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                     <span class="px-3.5 py-1 rounded-full font-bold ${statusBadge.badgeClass}">${statusBadge.label}</span>
                                     ${myAtt.checkInTime ? `<span class="text-emerald-800 font-bold">เข้าเรียน: ${escapeHTML(myAtt.checkInTime)}${myAtt.proxyCheckInBy ? ` <span class="font-normal text-amber-800">(${escapeHTML(myAtt.proxyCheckInBy)} เช็กแทน)</span>` : ''}</span>` : ''}
                                     ${myAtt.checkOutTime ? `<span class="text-sage-800 font-bold">ออกเรียน: ${escapeHTML(myAtt.checkOutTime)}${myAtt.proxyCheckOutBy ? ` <span class="font-normal text-amber-800">(${escapeHTML(myAtt.proxyCheckOutBy)} เช็กแทน)</span>` : ''}</span>` : ''}
+                                    ${timeHistoryButton(currentSession.userId, activeSes.id, myAtt)}
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-2.5 shrink-0">
