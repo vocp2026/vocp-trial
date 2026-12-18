@@ -75,3 +75,15 @@ body.mf-lock { overflow: hidden; }
 .vv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 6px 0; } .vv-grid i { color: #7a7563; font-style: normal; display: block; font-size: .75rem; }
 .vv-ch ul { margin: 2px 0 6px 18px; list-style: disc; } .vv-muted { color: #8a8574; font-size: .78rem; }
 @media (max-width: 520px) { .vv-grid { grid-template-columns: 1fr; } .vv-table th { width: 42%; } }
+/* 18b3 แก้: จอแคบมาก (≤360px) ไม่ให้ช่องที่ 3 ล้นขอบ */
+.mf-mood, .mf-batbtn { min-width: 0; }
+.mf-mood span { overflow-wrap: anywhere; text-align: center; }
+@media (max-width: 360px) {
+    .mf-overlay { padding: 8px 6px 30px; }
+    .mf-card { padding: 16px 10px 12px; }
+    .mf-moods { gap: 6px; } .mf-face { width: 50px; height: 50px; }
+    .mf-mood { min-height: 88px; font-size: .8rem; padding: 8px 2px; }
+    .mf-bats { gap: 4px; } .mf-batbtn { font-size: .74rem; }
+    .mf-q h3 { font-size: 1rem; }
+    .mf-btns { flex-direction: column; } .mf-save, .mf-skip { width: 100%; }
+}

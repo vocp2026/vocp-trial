@@ -83,6 +83,7 @@
         const el = document.getElementById('mf-root');
         if (!el || !st) return;
         const isIn = st.phase === 'in';
+        const keep = el.scrollTop; // กดเลือกแล้วไม่เด้งกลับขึ้นบนสุด (มือถือ)
         el.innerHTML = `<div class="mf-card" role="dialog" aria-modal="true" aria-labelledby="mf-title">
             <div class="mf-leaf mf-leaf-l" aria-hidden="true"></div><div class="mf-leaf mf-leaf-r" aria-hidden="true"></div>
             <div class="mf-brand">VOCP Learning Space</div>
@@ -105,6 +106,7 @@
                 <div class="mf-btns"><button type="button" class="mf-save" onclick="mfSave()" ${st.busy ? 'disabled' : ''}>${st.busy ? 'กำลังบันทึก…' : (isIn ? 'บันทึก Check-in ใจ' : 'บันทึก Check-out ใจ')}</button>
                 <button type="button" class="mf-skip" onclick="mfClose()">ข้าม</button></div>
             </div></div>`;
+        el.scrollTop = keep;
     }
     function lotus() {
         const p = (r, c) => `<path d="M60 52 C${52} 40 ${54} 22 60 12 C${66} 22 ${68} 40 60 52Z" fill="${c}" transform="rotate(${r} 60 52)"/>`;
