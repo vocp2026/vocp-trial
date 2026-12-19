@@ -1,0 +1,147 @@
+/* ห้องสวดมนต์และภาวนา VOCP (18b6) · โทน Zen เขียวธรรมชาติ ครีม เหลืองพาสเทล ทองอ่อน · Noto Sans Thai 20px (มือถือ 18px) */
+.pr-room { --pr-green: #24584a; --pr-green2: #2f6b5a; --pr-cream: #fffaf0; --pr-cream2: #fbf3dd; --pr-yellow: #f6dd98; --pr-gold: #c49335; --pr-gold2: #e7cf95; --pr-ink: #183f36;
+    font-family: 'Noto Sans Thai', 'IBM Plex Sans Thai', system-ui, sans-serif; font-size: 20px; line-height: 1.65; color: var(--pr-ink); overflow-wrap: anywhere; }
+.pr-room button, .pr-room input, .pr-room select, .pr-room textarea { font: inherit; }
+.pr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; background: var(--pr-green); color: #fff4cf; border-radius: 1.2rem; padding: .7rem 1.1rem; }
+.pr-title b { color: #f1cc7e; letter-spacing: .12em; margin-right: .5rem; }
+.pr-tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pr-tabs button { min-height: 48px; padding: .3rem 1.2rem; border-radius: .9rem; border: 1px solid #d9d1b6; background: var(--pr-cream); color: var(--pr-ink); font-weight: 700; cursor: pointer; }
+.pr-tabs button.on { background: var(--pr-yellow); color: #45330c; border-color: var(--pr-gold2); }
+.pr-tabs .pr-admin-link { background: transparent; color: #fff4cf; border-color: #fff4cf66; }
+.pr-btn { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 48px; padding: .35rem 1.1rem; border-radius: .9rem; border: 1px solid #d8cfb3; background: var(--pr-cream); color: var(--pr-ink); font-weight: 700; cursor: pointer; text-decoration: none; }
+.pr-btn:hover:not(:disabled) { background: #f8e9bd; }
+.pr-btn:disabled { opacity: .45; cursor: default; }
+.pr-btn:focus-visible, .pr-tabs button:focus-visible, .pr-chip:focus-visible, .pr-dur:focus-visible, .pr-thumb:focus-visible { outline: 3px solid var(--pr-gold); outline-offset: 2px; }
+.pr-main { background: var(--pr-green); color: #fff; border-color: var(--pr-green); padding-left: 2rem; padding-right: 2rem; border-radius: 2rem; }
+.pr-main:hover:not(:disabled) { background: var(--pr-green2); }
+.pr-ghost { background: transparent; }
+.pr-small { min-height: 40px; padding: .15rem .7rem; font-size: .85em; }
+.pr-danger { color: #9b2c22; border-color: #e7b9b2; }
+.pr-sel, .pr-in { width: 100%; min-height: 48px; padding: .35rem .8rem; border-radius: .9rem; border: 1px solid #d8cfb3; background: #fff; color: var(--pr-ink); }
+textarea.pr-in { min-height: auto; }
+.pr-muted { color: #5b6f66; font-size: .82em; }
+.pr-warn { color: #8a5a00; font-weight: 700; font-size: .85em; }
+.pr-ok { color: #2a6a3e; font-weight: 700; }
+.pr-empty { padding: 2rem; text-align: center; color: #5b6f66; background: var(--pr-cream); border-radius: 1.2rem; }
+.pr-gap { flex: 1; }
+.pr-h { font-size: 1.4em; font-weight: 700; margin: .3rem 0; }
+.pr-lead { margin: .1rem 0 .4rem; }
+.pr-link { color: var(--pr-green); text-decoration: underline; }
+/* ── สวดมนต์ ── */
+.pr-book-wrap { margin-top: .8rem; text-align: center; }
+.pr-short { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; margin: .6rem 0; }
+.pr-short .pr-sel { width: auto; max-width: 100%; }
+.pr-chip { min-height: 48px; padding: .3rem .95rem; border-radius: 2rem; border: 1px solid var(--pr-gold2); background: #fff8e3; color: #4a3a12; font-weight: 700; cursor: pointer; }
+.pr-chip small { font-weight: 400; color: #7b6a3f; font-size: .75em; }
+.pr-chip:hover { background: var(--pr-yellow); }
+.pr-desk { overflow: auto; background: radial-gradient(ellipse, #faf2dc, #d9dfcf); border-radius: 1.2rem; padding: 8px; max-height: calc(100vh - 210px); min-height: 420px; touch-action: pan-y pinch-zoom; }
+.pr-desk:fullscreen { max-height: none; background: #2b3a33; display: flex; align-items: flex-start; justify-content: center; }
+.pr-desk img { display: block; margin: 0 auto; max-width: none; box-shadow: 0 6px 18px #27362b33; background: #fff; transform-origin: left center; user-select: none; }
+.pr-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .45rem; margin-top: .6rem; }
+.pr-pg input { width: 5.2em; min-height: 48px; text-align: center; border-radius: .8rem; border: 1px solid #d8cfb3; }
+.pr-src { font-size: .8em; margin-top: .5rem; }
+.pr-frame { width: 100%; height: 75vh; border: 0; border-radius: 1rem; background: #fff; }
+/* ── ภาวนา ── */
+.pr-med { max-width: 720px; margin: .8rem auto 0; text-align: center; background: linear-gradient(#fff0d3, #fffaf0 42%, #e7f0e9); border-radius: 1.6rem; padding: 1.2rem 1rem 1.6rem; position: relative; }
+.pr-brand { display: flex; flex-direction: column; align-items: center; text-decoration: none; color: var(--pr-ink); line-height: 1.35; margin-bottom: .4rem; }
+.pr-brand strong { color: #7a4f0c; font-size: 1.25em; letter-spacing: .14em; }
+.pr-brand:hover span { text-decoration: underline; }
+.pr-scene { height: 210px; border-radius: 1.5rem; margin: .7rem 0 -170px; box-shadow: inset 0 0 0 1px #00000008; }
+.pr-stage { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 230px; }
+.pr-clock { position: relative; width: 180px; height: 180px; margin: 0 auto; border-radius: 50%; background: radial-gradient(#fffdf6, #fbefcf); box-shadow: 0 0 0 7px #fff9e6b8, 0 12px 30px #74460f2e; }
+.pr-clock.big { width: min(62vmin, 360px); height: min(62vmin, 360px); }
+.pr-clock svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.pr-ring-bg { fill: none; stroke: #ecdcb3; stroke-width: 9; }
+.pr-ring { fill: none; stroke: var(--pr-gold); stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset .3s linear; }
+.pr-time { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 2.2em/1 ui-monospace, 'SF Mono', Menlo, monospace; color: #6d4a18; letter-spacing: .02em; }
+.pr-clock.big .pr-time { font-size: 3.6em; }
+.pr-sub { position: absolute; left: 0; right: 0; bottom: 22%; font-size: .72em; color: #7a6338; }
+.pr-cue { min-height: 2.2em; margin-top: .6rem; font-size: 1.15em; font-weight: 600; color: #3b5b4f; opacity: 0; transition: opacity .9s ease; }
+.pr-cue.on { opacity: 1; }
+.pr-durs { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; margin: .4rem 0 .6rem; }
+.pr-dur { min-height: 48px; padding: .25rem .8rem; border-radius: 1rem; border: 1px solid #d8cfb3; background: #fffdf6; color: var(--pr-ink); font-weight: 700; cursor: pointer; }
+.pr-dur.on { background: var(--pr-yellow); border-color: var(--pr-gold); color: #45330c; }
+.pr-dur:disabled, .pr-custom input:disabled { opacity: .5; cursor: default; }
+.pr-custom { display: inline-flex; align-items: center; gap: .3rem; }
+.pr-custom input { width: 4.4em; min-height: 48px; text-align: center; border-radius: .9rem; border: 1px solid #d8cfb3; }
+.pr-ctl { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .5rem; margin: .5rem 0; }
+.pr-note { color: #4f6a5f; }
+.pr-card { text-align: left; background: #fffefaee; border: 1px solid #e7deca; border-radius: 1.3rem; padding: 1rem 1.2rem; margin: .8rem 0; box-shadow: 0 5px 15px #2646380c; }
+.pr-card hr { border: 0; border-top: 1px solid #eee3c8; margin: .8rem 0; }
+.pr-card .pr-sel { margin: .35rem 0; }
+.pr-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.4rem; }
+.pr-lbl { font-weight: 700; }
+.pr-range { width: 100%; accent-color: var(--pr-green); min-height: 36px; }
+.pr-sw { display: inline-flex; align-items: center; gap: .6rem; font-weight: 700; cursor: pointer; min-height: 48px; }
+.pr-sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pr-sw-ui { position: relative; width: 52px; height: 30px; border-radius: 30px; background: #a8b3ad; transition: background .2s; flex: none; }
+.pr-sw-ui::before { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px #0003; }
+.pr-sw input:checked + .pr-sw-ui { background: var(--pr-green); }
+.pr-sw input:checked + .pr-sw-ui::before { transform: translateX(22px); }
+.pr-sw input:focus-visible + .pr-sw-ui { outline: 3px solid var(--pr-gold); outline-offset: 2px; }
+.pr-scene-btn { margin-top: .4rem; }
+.pr-tag { font-style: italic; color: #5d6f4f; margin: .5rem 0 0; }
+.pr-time.pr-hidden { opacity: 0; }
+/* สรุปหลังภาวนา */
+.pr-done .pr-tree { width: 190px; height: 210px; margin: 0 auto .4rem; background-size: contain; background-repeat: no-repeat; background-position: center; }
+.pr-sum { display: grid; gap: .35rem; }
+.pr-sum div { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px dashed #eadfc4; padding: .2rem 0; }
+.pr-sum div:last-child { border-bottom: 0; }
+.pr-sum span { color: #5b6f66; }
+/* เลือกพื้นที่พักใจ */
+.pr-gal-wrap { font-family: 'Noto Sans Thai', 'IBM Plex Sans Thai', sans-serif; font-size: 18px; }
+.pr-gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .7rem; margin: .7rem 0; }
+.pr-thumb { display: flex; flex-direction: column; gap: .3rem; padding: .4rem; border-radius: 1rem; border: 2px solid transparent; background: #fffdf6; cursor: pointer; font-weight: 700; color: #183f36; text-align: center; }
+.pr-thumb.on { border-color: var(--pr-gold, #c49335); background: #fff6dc; }
+.pr-thumb-img { display: block; aspect-ratio: 16/10; border-radius: .7rem; background-size: cover; background-position: center; }
+/* โหมดภาวนาเต็มจอ */
+.pr-focus { position: fixed; inset: 0; z-index: 9990; display: flex; align-items: center; justify-content: center; background: #f6efe0; }
+.pr-focus-bg { position: absolute; inset: 0; }
+.pr-focus-in { position: relative; display: flex; flex-direction: column; align-items: center; gap: .4rem; padding: 1rem; background: radial-gradient(closest-side, #fffaf0cc, #fffaf000); border-radius: 50%; }
+.pr-focus .pr-cue { text-shadow: 0 1px 8px #fff; color: #2e4d42; font-size: 1.3em; }
+.pr-focus-opts { justify-content: center; background: #fffaf0cc; border-radius: 1rem; padding: 0 .8rem; }
+body.pr-focus-open { overflow: hidden; }
+/* Dashboard */
+.pr-dash { display: flex; align-items: stretch; gap: 1rem; margin: 1rem 0; background: linear-gradient(120deg, #fff6dc, #eef4e6); border: 1px solid #ecdfb9; border-radius: 1.4rem; overflow: hidden; font-family: 'Noto Sans Thai', 'IBM Plex Sans Thai', sans-serif; }
+.pr-dash-art { flex: 0 0 34%; min-height: 150px; background-size: cover; background-position: center 60%; }
+.pr-dash-b { padding: 1rem 1rem 1rem 0; color: #183f36; }
+.pr-dash-b h3 { font-size: 1.25rem; font-weight: 700; margin: 0 0 .2rem; }
+.pr-dash-b p { font-size: 1rem; margin: 0 0 .6rem; color: #4d6158; }
+.pr-dash-btns { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pr-dash .pr-btn { font-size: 1rem; }
+/* จัดการ (Admin) */
+.pr-admin { font-size: 18px; }
+.pr-adm-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .7rem .2rem; background: #fbf8ef; border-bottom: 1px solid #eadfc4; margin-top: .6rem; }
+.pr-adm-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin: .7rem 0; }
+.pr-adm-tabs button { min-height: 44px; padding: .2rem .85rem; border-radius: .8rem; border: 1px solid #ddd3b6; background: #fffdf6; font-weight: 700; cursor: pointer; color: #183f36; }
+.pr-adm-tabs button.on { background: var(--pr-green); color: #fff; border-color: var(--pr-green); }
+.pr-adm-row { background: #fff; border: 1px solid #e7deca; border-radius: 1.1rem; padding: .8rem 1rem; margin: .6rem 0; }
+.pr-adm-row.off { background: #f6f4ee; }
+.pr-adm-row-h { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.pr-in-title { flex: 1 1 14rem; width: auto; font-weight: 700; }
+.pr-chk { display: inline-flex; align-items: center; gap: .3rem; font-weight: 600; white-space: nowrap; }
+.pr-chk input { width: 1.2em; height: 1.2em; accent-color: var(--pr-green); }
+.pr-adm-row-b { display: grid; gap: .5rem; margin-top: .6rem; }
+.pr-adm-row-b audio { width: 100%; }
+.pr-adm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .6rem; }
+.pr-adm-grid label, .pr-adm-row-b label, .pr-adm-add label { display: flex; flex-direction: column; gap: .2rem; font-weight: 600; font-size: .92em; }
+.pr-adm-scene { display: grid; grid-template-columns: 220px 1fr; gap: .8rem; margin-top: .6rem; }
+.pr-adm-pv { border-radius: 1rem; min-height: 140px; }
+.pr-adm-add { display: grid; gap: .5rem; background: #f4f8f2; border: 1px dashed #b9cdb9; border-radius: 1.1rem; padding: .9rem 1rem; margin: .8rem 0; }
+.pr-preview .pr-med { margin: 0 auto; }
+@media (max-width: 640px) {
+    .pr-room { font-size: 18px; }
+    .pr-head { border-radius: .9rem; padding: .6rem .7rem; justify-content: center; text-align: center; }
+    .pr-med { padding: .9rem .6rem 1.2rem; border-radius: 1.2rem; }
+    .pr-scene { height: 180px; margin-bottom: -150px; }
+    .pr-clock { width: 160px; height: 160px; }
+    .pr-time { font-size: 2em; }
+    .pr-card { padding: .8rem .8rem; }
+    .pr-desk { min-height: 320px; max-height: calc(100vh - 230px); padding: 4px; }
+    .pr-bar .pr-gap { display: none; }
+    .pr-adm-scene { grid-template-columns: 1fr; }
+    .pr-dash { flex-direction: column; }
+    .pr-dash-art { flex-basis: auto; min-height: 120px; }
+    .pr-dash-b { padding: 0 1rem 1rem; }
+}
+@media (prefers-reduced-motion: reduce) { .pr-cue, .pr-ring, .pr-sw-ui, .pr-sw-ui::before { transition: none; } }

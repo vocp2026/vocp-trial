@@ -119,6 +119,7 @@
     <link rel="stylesheet" href="social.css?v=20261215d">
     <link rel="stylesheet" href="auth.css?v=20261218b3">
     <link rel="stylesheet" href="mindful.css?v=20261218b3c">
+    <link rel="stylesheet" href="prayer.css?v=20261219b6">
 </head>
 <body class="min-h-screen bg-cream-50 text-earth-800 antialiased selection:bg-sage-100 selection:text-sage-800">
 
@@ -153,7 +154,8 @@
     <script src="viewas.js?v=20261218a"></script>
     <script src="admin18.js?v=20261218a"></script>
     <script src="online.js?v=20261217a"></script>
-    <script src="practice4.js?v=20261217e"></script>
+    <script src="practice4.js?v=20261219b6"></script>
+    <script src="prayer.js?v=20261219b6"></script>
     <script>
         // =========================================================================
         // 1. ค่าคงที่และโครงสร้างข้อมูลตั้งต้น (ป.จว. รุ่นที่ 1 - ภาคเรียนที่ 1/2569)
@@ -429,7 +431,7 @@
         let lastDataVer = ''; // 18a: เลขรุ่นข้อมูลจากเซิร์ฟเวอร์ — รีเฟรชอัตโนมัติไม่ต้องโหลดใหม่ถ้าไม่มีอะไรเปลี่ยน
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-18b5';
+        const REQUIRED_SERVER_VERSION = '2026-12-19b6';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';
@@ -5157,6 +5159,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 if (ti > 0) navItems.unshift(navItems.splice(ti, 1)[0]);
             }
             if (typeof rcNavItems === 'function') rcNavItems(role, navItems); // 18a: ศูนย์ตรวจงาน (Super Admin)
+            if (typeof prNavItems === 'function') prNavItems(role, navItems); // 18b6: ห้องสวดมนต์และภาวนา (ทุกบทบาท)
             if (currentTab !== 'replays' && !navItems.some(item => item.id === currentTab)) {
                 currentTab = 'overview';
             }
@@ -5169,6 +5172,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 tabContent = `
                 <div class="space-y-6">
                     <div>${role === 'student' ? vpStudentDash() : vpStaffDash()}</div>
+                    ${typeof prDashCard === 'function' ? prDashCard() : ''}
                     <h2 class="vp-h" id="vp-schedule" style="scroll-margin-top:5rem">ตารางเรียนตลอดภาคเรียน</h2>
                     ${renderTermCalendarWidget()}
 
@@ -5561,6 +5565,10 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 tabContent = renderMaterialsTab();
             } else if (currentTab === 'sangha' && role === 'student' && currentSession.sangha) {
                 tabContent = renderSanghaTab();
+            } else if (currentTab === 'prayer' && typeof prRender === 'function') {
+                tabContent = prRender();
+            } else if (currentTab === 'prayer_admin' && role === 'admin' && typeof prAdminRender === 'function') {
+                tabContent = prAdminRender();
             } else if (currentTab === 'review_center' && typeof rcRender === 'function' && rcIsSuper()) {
                 tabContent = rcRender();
             } else if (currentTab === 'admin_panel' && role === 'admin') {
