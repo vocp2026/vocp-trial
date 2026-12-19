@@ -12,8 +12,8 @@
         'เหนื่อยล้า': '#f6f0dc', 'กังวล': '#ece6f3', 'เฉย ๆ': '#e3edf3' };
     const LEARNED = ['ได้ความรู้ใหม่', 'เกิดความคิดใหม่', 'เข้าใจสิ่งที่เรียนมากขึ้น', 'เกิดการตระหนักรู้ในตนเอง',
         'เชื่อมโยงกับประสบการณ์เดิมได้', 'ยังมีข้อสงสัย', 'ยังไม่แน่ใจ'];
-    const ENERGY = [20, 40, 60, 80, 100];
-    const BAT = ['#e06a5c', '#f0a05a', '#f2cf4a', '#8cc65a', '#3f9b4a'];
+    const ENERGY = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]; // 18b7: ระดับ 1–10 (เก็บเป็น ×10 เข้ากับข้อมูลเดิม 20/40/…/100)
+    const BAT = ['#e06a5c', '#e8805a', '#f0a05a', '#f2bb4e', '#f2cf4a', '#cfd451', '#a8cc55', '#8cc65a', '#62b152', '#3f9b4a'];
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     /* ── หน้าหัวกลมสีเหลืองพาสเทล ── */
@@ -68,11 +68,6 @@
     }
 
     /* ── แบตเตอรี่พลังชีวิต 5 ระดับ (รูปแบบเดียวกันทั้งสองหน้า) ── */
-    function battery(level) {
-        const n = ENERGY.indexOf(level) + 1, col = BAT[n - 1];
-        const segs = [0, 1, 2, 3, 4].map(i => `<rect x="${7 + i * 13}" y="8" width="11" height="24" rx="2" fill="${i < n ? col : '#ece7dc'}"/>`).join('');
-        return `<svg viewBox="0 0 84 40" class="mf-bat" aria-hidden="true"><rect x="2" y="3" width="72" height="34" rx="6" fill="#fff" stroke="#6b6458" stroke-width="3"/>${segs}<rect x="75" y="13" width="6" height="14" rx="2" fill="#6b6458"/></svg>`;
-    }
 
     let st = null; // { sesId, phase, time, mood, energy, learned:Set, busy }
 
@@ -94,9 +89,10 @@
                 <button type="button" role="radio" aria-checked="${st.mood === m}" class="mf-mood ${st.mood === m ? 'is-on' : ''}" style="--tint:${TINT[m]}" onclick="mfPick('mood','${m}')">
                     ${face(m)}<span>${m}</span>${st.mood === m ? '<i class="mf-check">✓</i>' : ''}</button>`).join('')}</div>
             <div class="mf-q"><h3>ขณะนี้ท่านมีพลังชีวิตอยู่ในระดับใด?</h3></div>
-            <div class="mf-bats" role="radiogroup" aria-label="ระดับพลังชีวิต">${ENERGY.map(v => `
-                <button type="button" role="radio" aria-checked="${st.energy === v}" class="mf-batbtn ${st.energy === v ? 'is-on' : ''}" onclick="mfPick('energy',${v})">
-                    ${battery(v)}<span>${v}%</span>${st.energy === v ? '<i class="mf-check">✓</i>' : ''}</button>`).join('')}</div>
+            <div class="mf-bats mf-bats10" role="radiogroup" aria-label="ระดับพลังชีวิต 1 ถึง 10">${ENERGY.map((v, i) => `
+                <button type="button" role="radio" aria-checked="${st.energy === v}" aria-label="ระดับ ${i + 1}" class="mf-batbtn ${st.energy === v ? 'is-on' : ''}" onclick="mfPick('energy',${v})">
+                    <span>${i + 1}</span><i class="mf-lv" style="--lv:${BAT[i]}"></i>${st.energy === v ? '<i class="mf-check">✓</i>' : ''}</button>`).join('')}</div>
+            <div class="mf-energy-scale"><span>1 = พลังน้อย</span><span>10 = เต็มเปี่ยม</span></div>
             ${isIn ? '' : `<div class="mf-q"><h3>วันนี้ท่านได้เรียนรู้อะไรบ้าง?</h3><span class="mf-hint">เลือกได้มากกว่า 1 ข้อ</span></div>
             <div class="mf-learn">${LEARNED.map((x, i) => `<label class="mf-li"><input type="checkbox" ${st.learned.has(x) ? 'checked' : ''} onchange="mfPick('learned',${i})"><span>${x}</span></label>`).join('')}</div>`}
             ${isIn ? `<div class="mf-lotus" aria-hidden="true">${lotus()}</div><p class="mf-quote">ลองหยุดสักครู่ แล้วฟังใจตนเอง</p>` : ''}

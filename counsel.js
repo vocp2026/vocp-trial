@@ -23,9 +23,10 @@ function csColor(k) { return CS_COLORS[k] || CS_COLORS.green; }
 const CS_SECTIONS = [['before', 'ก่อนสนทนา'], ['during', 'ระหว่างสนทนา'], ['after', 'หลังสนทนา'], ['extra', 'เพิ่มเติม']];
 const CS_QTYPES = [['long', 'ข้อความยาว'], ['short', 'ข้อความสั้น'], ['multi', 'เลือกได้หลายข้อ'], ['single', 'เลือกข้อเดียว'], ['select', 'รายการแบบเลื่อนลง'], ['scale', 'ระดับ 1–5'], ['datetime', 'วันและเวลา'], ['duration', 'ชั่วโมงและนาที']];
 const CS_STATUS = {
-    none: ['ยังไม่ได้เริ่ม', 'background:#F1F3F2;color:#5B6663'], doing: ['กำลังฝึก', 'background:#E3F1FB;color:#1F5F8B'],
-    wait: ['ฝึกครบแล้ว รอตรวจ', 'background:#FFF0C7;color:#7A5200'], passed: ['ตรวจผ่านแล้ว', 'background:#D3F2E0;color:#1B6B45'],
-    revise: ['ขอให้ปรับปรุงเพิ่มเติม', 'background:#FFE1D6;color:#99390F']
+    none: ['ยังไม่ส่ง', 'background:#F1F3F2;color:#5B6663'], doing: ['กำลังฝึก', 'background:#E3F1FB;color:#1F5F8B'],
+    wait: ['ฝึกครบแล้ว รอตรวจ', 'background:#FFF0C7;color:#7A5200'], passed: ['ผ่านการตรวจ', 'background:#D3F2E0;color:#1B6B45'],
+    revise: ['ส่งกลับแก้ไข', 'background:#FFE1D6;color:#99390F'], resent: ['ส่งแก้ไขแล้ว รอตรวจ', 'background:#EEE6F8;color:#4B2E7A'],
+    reviewing: ['กำลังตรวจ', 'background:#E4EEF8;color:#23466B'] // 18b7
 };
 const CS_PUB = { draft: ['ฉบับร่าง', 'gray'], published: ['เผยแพร่', 'green'], closed: ['ปิดรับบันทึก', 'orange'], archived: ['ในคลัง', 'purple'] };
 const CS_ETHICS = 'เลือกสนทนาเรื่องทั่วไปกับผู้ที่ยินยอมพูดคุย งดระบุชื่อจริงหรือรายละเอียดที่ทำให้ระบุตัวบุคคลได้ ไม่ซักลึก ไม่วินิจฉัย ไม่ให้การปรึกษาเกินบทบาท และรักษาความลับของคู่สนทนา บันทึกสิ่งที่สังเกตได้ตามจริง ไม่ต้องทำให้สมบูรณ์แบบ';
@@ -83,6 +84,7 @@ function csTopicStat(sid, t) {
     if (n) {
         if (r && r.status === 'passed') status = 'passed';
         else if (r && r.status === 'revise' && !(done && last > String(r.at || ''))) status = 'revise';
+        else if (r && r.status === 'revise') status = 'resent'; // 18b7: นักศึกษาส่งแก้ไขหลังถูกส่งกลับ
         else status = done ? 'wait' : 'doing';
     }
     const counted = done ? t.minCount : Math.min(n, t.minCount);
@@ -114,7 +116,7 @@ function csWaiting() {
         const k = `${l.studentId}|${l.topicId}`;
         if (!l.topicId || seen[k]) return; seen[k] = 1;
         const t = csTopic(l.topicId), st = (appData.students || []).find(x => x.id === l.studentId);
-        if (t && st) { const x = csTopicStat(st.id, t); if (x.status === 'wait') out.push({ st, t, x }); }
+        if (t && st) { const x = csTopicStat(st.id, t); if (x.status === 'wait' || x.status === 'resent') out.push({ st, t, x }); }
     });
     return out.sort((a, b) => String(a.st.code).localeCompare(String(b.st.code)) || (a.t.order || 0) - (b.t.order || 0));
 }
@@ -514,7 +516,7 @@ function csHomeworkSection(sid) {
 function csOverall(sid) {
     const logs = csLogs(sid); if (!logs.length) return 'none';
     const xs = csActiveTopics().map(t => csTopicStat(sid, t).status);
-    return xs.includes('wait') ? 'wait' : xs.includes('revise') ? 'revise' : xs.length && xs.every(s => s === 'passed') ? 'passed' : 'doing';
+    return xs.includes('wait') || xs.includes('resent') ? 'wait' : xs.includes('revise') ? 'revise' : xs.length && xs.every(s => s === 'passed') ? 'passed' : 'doing';
 }
 function csPct(sid) { const ps = csPhases(sid), need = ps.reduce((a, p) => a + p.need, 0); return need ? Math.round(ps.reduce((a, p) => a + p.got, 0) * 10000 / need) / 100 : 0; }
 function csRows() {
@@ -555,10 +557,11 @@ function csRenderCheck() {
 }
 function csOpenReview(sid, tid) {
     const t = csTopic(tid), st = (appData.students || []).find(x => x.id === sid); if (!t || !st || !csIsStaff()) return;
+    if (typeof v7Claim === 'function') setTimeout(() => v7Claim(csReviewKey(sid, tid), 'cs-claim'), 0);
     const x = csTopicStat(sid, t), r = x.r || {};
     openModal(`${st.code} ${st.name} • ${t.title}`, `<div class="space-y-4 text-xs"><div>${csPill(x.status, x.extra)} ฝึก ${x.n} ครั้ง (ขั้นต่ำ ${t.minCount}) • ${fmtHM(x.mins)}${x.done ? '' : ' • <b>ยังไม่ครบเกณฑ์</b>'}</div>
         <div class="space-y-3" style="max-height:45vh;overflow-y:auto">${x.logs.map(l => `<div class="rounded-2xl p-3 space-y-2" style="background:${csColor(t.color).bg}"><b>${formatThaiDate(l.date)} • ${fmtHM(logMinutes(l))}</b>${csLogBody(l)}</div>`).join('')}</div>
-        <div><b>ผลการประเมิน (เกณฑ์ 3 ระดับ)</b>${rubricSelect('cs-score', r.score)}</div>${renderRubricGuide(false)}
+        <div id="cs-claim"></div><div><b>ผลการประเมิน (เกณฑ์ 3 ระดับ)</b>${rubricSelect('cs-score', r.score)}</div>${renderRubricGuide(false)}
         <div><label for="cs-cmt" class="block font-bold mb-1">ข้อเสนอแนะถึงนักศึกษา</label><textarea id="cs-cmt" rows="4" maxlength="4000" class="cs-in">${escapeHTML(r.comment || '')}</textarea></div>
         <div class="flex flex-col sm:flex-row gap-2"><button type="button" onclick="csSaveReview('${escapeHTML(sid)}','${escapeHTML(tid)}','passed')" class="cs-btn text-white flex-1" style="background:#2E7D55">✓ ตรวจผ่าน</button><button type="button" onclick="csSaveReview('${escapeHTML(sid)}','${escapeHTML(tid)}','revise')" class="cs-btn flex-1" style="background:#FFE1D6;color:#99390F">ขอให้ปรับปรุงเพิ่มเติม</button></div></div>`, true);
 }
@@ -567,7 +570,10 @@ function csSaveReview(sid, tid, status) {
     if (status === 'revise' && !comment) return showToast('กรุณาเขียนข้อเสนอแนะให้นักศึกษาทราบว่าควรปรับอะไร', 'error');
     if (status === 'passed' && !x.done && !confirm('ชุดนี้ยังฝึกไม่ครบเกณฑ์ ยืนยันให้ผ่าน?')) return;
     appData.reviews = appData.reviews || {};
-    appData.reviews[csReviewKey(sid, tid)] = { studentId: sid, subject: '', kind: 'การบ้านฝึกปรึกษา', topicId: tid, status, score, maxScore: '3', comment, by: currentSession.displayName, at: new Date().toISOString() };
+    const prev = csReview(sid, tid) || {};
+    // 18b7: baseAt กันเขียนทับผลตรวจของผู้อื่น · ผู้ตรวจ บทบาท และประวัติ บันทึกที่เซิร์ฟเวอร์
+    appData.reviews[csReviewKey(sid, tid)] = { studentId: sid, subject: '', kind: 'การบ้านฝึกปรึกษา', topicId: tid, status, score, maxScore: '3', comment, by: currentSession.displayName, at: new Date().toISOString(), baseAt: String(prev.at || ''), history: prev.history || [] };
+    if (typeof v7Release === 'function') v7Release(csReviewKey(sid, tid));
     saveAppData(appData); closeModal(); showToast(status === 'passed' ? 'บันทึกผล “ตรวจผ่านแล้ว”' : 'ส่งข้อเสนอแนะให้ปรับปรุงแล้ว'); renderApp();
 }
 

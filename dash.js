@@ -156,7 +156,7 @@ function vpShell(navItems, content) {
         <div class="vp-body">
             <div id="vp-shade" class="${vpSideOpen ? 'is-open' : ''}" onclick="vpSetOpen('side', false)"></div>
             <nav id="vp-side" class="${vpSideOpen ? 'is-open' : ''}" aria-label="เมนูหลัก">
-                ${navItems.map(it => `<button type="button" onclick="vpNav('${it.id}')" ${currentTab === it.id ? 'aria-current="page"' : ''}>${vpIcon(it.id === 'students' && role === 'student' ? 'idcard' : it.id === 'teaching' && role === 'ta' ? 'clip' : VP_NAV_ICONS[it.id])}<span>${it.label}</span>${it.n ? `<em>${it.n}</em>` : ''}</button>`).join('')}
+                ${navItems.map((it, i) => `${it.special && !(navItems[i - 1] || {}).special ? '<hr><b class="vp-side-h">เมนูพิเศษ</b>' : ''}<button type="button" onclick="vpNav('${it.id}')" class="${it.num ? 'vp-numbered' : ''}${it.num === 1 ? ' vp-first' : ''}" ${currentTab === it.id ? 'aria-current="page"' : ''}>${it.num ? `<i class="vp-num" aria-hidden="true">${it.num}</i>` : vpIcon(it.id === 'students' && role === 'student' ? 'idcard' : it.id === 'teaching' && role === 'ta' ? 'clip' : VP_NAV_ICONS[it.id])}<span>${it.html || it.label}</span>${it.n ? `<em>${it.n}</em>` : ''}</button>`).join('')}
                 <hr><button type="button" onclick="handleLogout()">${vpIcon('logout')}<span>ออกจากระบบ</span></button>
             </nav>
             <main class="vp-main"><div class="vp-wrap">
@@ -217,7 +217,7 @@ function vpStudentDash() {
     const uid = currentSession.userId, t = practiceTotals(uid), pct = t.target ? Math.min(100, t.total / t.target * 100) : 0;
     const ready = csReady(), topics = ready ? csActiveTopics() : [], p = ready ? csProgress(uid) : { minutes: 0, completed: {} };
     const hwl = studentPendingHomework(uid), hw = hwl.length, due = hwl.map(a => a.dueDate).filter(d => d && d >= getTodayISO()).sort()[0], late = hwl.filter(a => a.dueDate && a.dueDate < getTodayISO()).length;
-    return `${vpBanner()}${sfBirthdayCards()}<h2 class="vp-h">การเรียนรู้ของฉัน</h2>
+    return `${vpBanner()}${sfBirthdayCards()}${typeof v7QuickAccess === 'function' ? v7QuickAccess() : ''}<h2 class="vp-h">การเรียนรู้ของฉัน</h2>
     <div class="vp-g2">
         <section class="vp-grow pink"><div class="vp-art a-lotus"></div><div class="vp-grow-b"><h3>ดอกบัวแห่งการภาวนา</h3>
             <div class="vp-line">${vpIcon('check')}${fmtDays(t.total)} / ${PRACTICE_TARGET_DAYS} วัน</div><div class="vp-line">${vpIcon('clock')}${Math.round(t.total / 6) / 10} / ${PRACTICE_TARGET_DAYS * 8} ชั่วโมง</div>

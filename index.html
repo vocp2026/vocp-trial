@@ -120,6 +120,7 @@
     <link rel="stylesheet" href="auth.css?v=20261218b3">
     <link rel="stylesheet" href="mindful.css?v=20261218b3c">
     <link rel="stylesheet" href="prayer.css?v=20261220b6c">
+    <link rel="stylesheet" href="v18b7.css?v=20261220b7">
 </head>
 <body class="min-h-screen bg-cream-50 text-earth-800 antialiased selection:bg-sage-100 selection:text-sage-800">
 
@@ -143,19 +144,20 @@
     </div>
 
     <!-- ต้นไม้แห่งการรับฟัง: ระบบฝึกให้การปรึกษา (เอกสาร 14/12/2569) -->
-    <script src="counsel.js?v=20261214e"></script>
-    <script src="dash.js?v=20261217d"></script>
-    <script src="social.js?v=20261215d"></script>
+    <script src="counsel.js?v=20261220b7"></script>
+    <script src="dash.js?v=20261220b7"></script>
+    <script src="social.js?v=20261220b7"></script>
     <script src="teachlog.js?v=20261215b"></script>
     <script src="auth.js?v=20261218b3"></script>
-    <script src="mindful.js?v=20261218b3c"></script>
+    <script src="mindful.js?v=20261220b7"></script>
     <script src="zoom.js?v=20261218b3c"></script>
-    <script src="version.js?v=20261218b4"></script>
+    <script src="version.js?v=20261220b7"></script>
     <script src="viewas.js?v=20261218a"></script>
     <script src="admin18.js?v=20261218a"></script>
     <script src="online.js?v=20261217a"></script>
     <script src="practice4.js?v=20261219b6"></script>
     <script src="prayer.js?v=20261220b6c"></script>
+    <script src="v18b7.js?v=20261220b7"></script>
     <script>
         // =========================================================================
         // 1. ค่าคงที่และโครงสร้างข้อมูลตั้งต้น (ป.จว. รุ่นที่ 1 - ภาคเรียนที่ 1/2569)
@@ -431,7 +433,7 @@
         let lastDataVer = ''; // 18a: เลขรุ่นข้อมูลจากเซิร์ฟเวอร์ — รีเฟรชอัตโนมัติไม่ต้องโหลดใหม่ถ้าไม่มีอะไรเปลี่ยน
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-19b6';
+        const REQUIRED_SERVER_VERSION = '2026-12-20b7';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';
@@ -3634,7 +3636,6 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             const rows = (appData.students || []).map(st => ({ st, rec: attRecord(st.id, ses.id) }));
             const withRefl = rows.filter(x => reflectionHasContent(x.rec.reflection));
             const noComment = withRefl.filter(x => !reflectionCommented(x.rec));
-            const shown = teachReflFilter === 'pending' ? noComment : withRefl;
             const missing = rows.filter(x => !reflectionHasContent(x.rec.reflection));
             const item = (label, v) => v ? `<div><b class="text-earth-800">${label}</b> <span class="whitespace-pre-wrap break-words">${escapeHTML(v)}</span></div>` : '';
             return `
@@ -3646,17 +3647,13 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                     </select>
                     <button type="button" onclick="teachRefresh()" class="px-3 py-2.5 rounded-xl bg-white border border-cream-200 hover:bg-cream-100 font-semibold text-earth-800 shrink-0">🔄 โหลดข้อมูลล่าสุด</button>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="teachReflFilter = 'all'; renderApp();" class="px-3.5 py-2 rounded-xl font-bold border ${teachReflFilter === 'all' ? 'bg-sage-700 text-white border-sage-800' : 'bg-white border-cream-200'}">ส่งแล้วทั้งหมด (${withRefl.length})</button>
-                    <button type="button" onclick="teachReflFilter = 'pending'; renderApp();" class="px-3.5 py-2 rounded-xl font-bold border ${teachReflFilter === 'pending' ? 'bg-sage-700 text-white border-sage-800' : 'bg-white border-cream-200'}">ยังไม่ได้ comment (${noComment.length})</button>
-                    <span class="text-gray-600">ยังไม่ส่ง ${missing.length} คน</span>
-                </div>
+                ${typeof v7ReflFilters === 'function' ? v7ReflFilters(ses.id, withRefl, missing.length) : ''}
                 ${editable && currentSession.role !== 'admin' ? '' : '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">🔒 เนื้อหา Reflection อ่านและ comment ได้เฉพาะอาจารย์ผู้สอนรายวิชานี้ — บทบาทอื่นเห็นเฉพาะสถานะการส่งและการ comment</div>'}
-                ${shown.length === 0 ? '<div class="p-8 text-center text-gray-500 rounded-xl border border-dashed border-cream-200">ยังไม่มีการสะท้อนการเรียนรู้ในรายการนี้</div>' : shown.map(({ st, rec }, i) => {
+                ${v7ReflShown(ses.id, withRefl).length === 0 ? '<div class="p-8 text-center text-gray-500 rounded-xl border border-dashed border-cream-200">ยังไม่มีการสะท้อนการเรียนรู้ในรายการนี้</div>' : v7ReflShown(ses.id, withRefl).map(({ st, rec }, i) => {
                     const r = rec.reflection || {};
                     const inputId = `refl-cmt-${i}`;
                     if (r.hidden) return `<div class="p-3 rounded-2xl border border-cream-200 bg-white flex flex-wrap items-center justify-between gap-2"><span class="font-bold text-earth-800">${escapeHTML(st.code)} • ${escapeHTML(st.name)}</span><span class="text-gray-600">🔒 ส่งแล้ว${reflectionCommented(rec) ? ' • อาจารย์ comment แล้ว' : ' • ยังไม่มี comment'}</span></div>`;
-                    return `
+                    return v7ReflWrap(ses.id, st, rec, `
                     <div class="p-4 rounded-2xl border ${rec.reflectionComment ? 'border-emerald-200 bg-emerald-50/30' : 'border-cream-200 bg-white'} grid grid-cols-1 lg:grid-cols-12 gap-4">
                         <div class="lg:col-span-7 space-y-1.5">
                             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cream-200 pb-2">
@@ -3676,7 +3673,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                             ` : (rec.reflectionComment ? `<div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 whitespace-pre-wrap">${escapeHTML(rec.reflectionComment)}</div>` : '<div class="text-gray-400">ยังไม่มี comment</div>')}
                             ${rec.reflectionCommentBy ? `<div class="text-[11px] text-gray-500">comment โดย ${escapeHTML(rec.reflectionCommentBy)}${rec.reflectionCommentAt ? ` • ${new Date(rec.reflectionCommentAt).toLocaleString('th-TH')}` : ''}</div>` : ''}
                         </div>
-                    </div>`;
+                    </div>`);
                 }).join('')}
             </div>`;
         }
@@ -5160,6 +5157,16 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             }
             if (typeof rcNavItems === 'function') rcNavItems(role, navItems); // 18a: ศูนย์ตรวจงาน (Super Admin)
             if (typeof prNavItems === 'function') prNavItems(role, navItems); // 18b6: ห้องสวดมนต์และภาวนา (ทุกบทบาท)
+            if (typeof v7NavItems === 'function') v7NavItems(role, navItems); // 18b7: ห้องเรียนสด · ฝากใจ · สลับมุมมอง
+            // 18b7: เมนูนักศึกษาเรียงตายตัว 1–8 (ตรงกันทุกอุปกรณ์ · ไม่เปลี่ยนตามสิทธิ์พิเศษ) · สังฆมิตตาเป็นเมนูพิเศษไม่มีหมายเลข
+            if (role === 'student') {
+                const ORDER = ['attendance', 'overview', 'materials', 'homework', 'prayer', 'practice_retreat', 'counseling_log', 'students'];
+                const LABEL = { attendance: 'เช็กอิน • เช็กใจ<small>สะท้อนการเรียนรู้</small>' };
+                const byId = Object.fromEntries(navItems.map(x => [x.id, x]));
+                const fixed = ORDER.filter(id => byId[id]).map(id => Object.assign({}, byId[id], { num: ORDER.indexOf(id) + 1, html: LABEL[id] || '' }));
+                const extra = navItems.filter(x => !ORDER.includes(x.id)).map(x => Object.assign({}, x, { special: true }));
+                navItems.splice(0, navItems.length, ...fixed, ...extra);
+            }
             if (currentTab !== 'replays' && !navItems.some(item => item.id === currentTab)) {
                 currentTab = 'overview';
             }
@@ -5565,6 +5572,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 tabContent = renderMaterialsTab();
             } else if (currentTab === 'sangha' && role === 'student' && currentSession.sangha) {
                 tabContent = renderSanghaTab();
+            } else if (typeof v7TabRender === 'function' && v7TabRender(currentTab)) {
+                tabContent = v7TabRender(currentTab)();
             } else if (currentTab === 'prayer' && typeof prRender === 'function') {
                 tabContent = prRender();
             } else if (currentTab === 'prayer_admin' && role === 'admin' && typeof prAdminRender === 'function') {
@@ -5665,6 +5674,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 `;
             }
 
+            // 18b7: ฝากเรื่อง...ฝากใจ ในเมนู 8 ข้อมูลทะเบียนของฉัน (ไม่แสดงในโหมดดูแทน)
+            if (role === 'student' && currentTab === 'students' && typeof v7FjCard === 'function') tabContent = tabContent + v7FjCard();
             return vpShell(navItems, tabContent);
         }
 

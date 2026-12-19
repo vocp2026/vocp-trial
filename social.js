@@ -152,11 +152,22 @@ async function sfSaveProfile(ev) {
 
 // ---------- 2. ของขวัญแห่งกัลยาณมิตร ----------
 function sfBirthdayCards() {
+    // 18b7: แถบแจ้งเตือนกะทัดรัด (ไม่แสดงรูป/ชื่อบน Dashboard) · กดแล้วเปิดการ์ดวันเกิด · ซ่อนเมื่อไม่มีวันเกิด
     if (!sfData) return '';
-    const cards = [];
-    if (sfData.me.birthdayToday) cards.push(`<section class="sf-bday">${sfPhoto(sfData.me.id, sfData.me.photoAt)}<div><b>สุขสันต์วันเกิด ${escapeHTML(sfData.me.nickname || sfData.me.name)} 🎂</b><small>ขอให้เป็นวันที่สงบงามและเปี่ยมด้วยความสุข</small></div><button type="button" class="vp-btn" onclick="sfOpenInbox()">เปิดกล่องข้อความ</button></section>`);
-    (sfData.birthdays || []).forEach((x, i) => cards.push(`<section class="sf-bday">${sfPhoto(x.id, x.photoAt)}<div><small>วันนี้วันเกิดของ</small><b>${escapeHTML(sfName(x))}</b><small>${VP_ROLE[x.role] || ''} • ${sfDate(x.day, x.month)}</small></div>${x.accept ? `<button type="button" class="vp-btn" onclick="sfOpenWish(${i})">${x.sent ? 'แก้ไขคำอวยพร' : '🎁 ส่งความสุขวันเกิด'}</button>` : ''}</section>`));
-    return cards.join('');
+    const n = (sfData.birthdays || []).length, me = sfData.me.birthdayToday;
+    if (!n && !me) return '';
+    const mine = me ? `<span><span class="bd-ic" aria-hidden="true">🎂</span><b>สุขสันต์วันเกิด ${escapeHTML(sfData.me.nickname || sfData.me.name)}</b> — ขอให้เป็นวันที่สงบงามและเปี่ยมด้วยความสุข</span><button type="button" onclick="sfOpenInbox()">เปิดอ่านคำอวยพรจากเพื่อน</button>` : '';
+    const others = n ? `<span><span class="bd-ic" aria-hidden="true">🎉</span>วันนี้เป็นวันพิเศษของเพื่อนร่วมรุ่น <b>${n} คน</b></span><button type="button" onclick="sfOpenBirthdays()">ร่วมส่งความสุข</button>` : '';
+    return (me ? `<div class="bd-bar" role="status">${mine}</div>` : '') + (n ? `<div class="bd-bar" role="status">${others}</div>` : '');
+}
+function sfOpenBirthdays() {
+    const list = (sfData && sfData.birthdays) || [];
+    if (!list.length) return;
+    openModal('วันเกิดเพื่อนร่วมรุ่นวันนี้', `<div class="bd-pop">${list.map((x, i) => `<div class="bd-card"><div class="bd-ph">${x.photoAt ? sfPhoto(x.id, x.photoAt) : '🎂'}</div>
+        <div class="bd-info"><b>${escapeHTML(x.name)}</b><span>${x.nickname ? 'ชื่อเล่น ' + escapeHTML(x.nickname) + ' • ' : ''}${VP_ROLE[x.role] || ''} • วันเกิด ${sfDate(x.day, x.month)}</span></div>
+        ${x.accept ? `<button type="button" class="vp-btn" onclick="closeModal(); sfOpenWish(${i})">${x.sent ? 'แก้ไขคำอวยพรของฉัน' : '🎁 ส่งความสุข'}</button>` : ''}</div>`).join('')}
+        <p class="sf-note">แสดงเฉพาะวันและเดือนเกิด ไม่แสดงปีเกิดและอายุ · เฉพาะผู้รับเท่านั้นที่เห็นคำอวยพรของท่าน</p></div>`);
+    if (typeof sfWantPhotos === 'function') sfWantPhotos(list.map(x => x.id));
 }
 function sfOpenWish(i) {
     const x = sfData && sfData.birthdays[i];
