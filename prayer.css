@@ -83,7 +83,7 @@ textarea.pr-in { min-height: auto; }
 .pr-tag { font-style: italic; color: #5d6f4f; margin: .5rem 0 0; }
 .pr-time.pr-hidden { opacity: 0; }
 /* สรุปหลังภาวนา */
-.pr-done .pr-tree { width: 190px; height: 210px; margin: 0 auto .4rem; background-size: contain; background-repeat: no-repeat; background-position: center; }
+.pr-done .pr-tree { width: 260px; max-width: 80%; aspect-ratio: 352 / 270; height: auto; border-radius: 22px; background-image: url(prayer/lotus-bloom.svg); margin: 0 auto .4rem; background-size: contain; background-repeat: no-repeat; background-position: center; }
 .pr-sum { display: grid; gap: .35rem; }
 .pr-sum div { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px dashed #eadfc4; padding: .2rem 0; }
 .pr-sum div:last-child { border-bottom: 0; }

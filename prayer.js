@@ -463,7 +463,7 @@ function prDoneHtml() {
     const saved = prSavedMed(r.id);
     const canSave = isStudent() && netMin >= 1;
     return `<section class="pr-med pr-done">
-        <div class="pr-tree vp-art a-tree" role="img" aria-label="ต้นไม้แห่งการเกื้อกูล"></div>
+        <div class="pr-tree" role="img" aria-label="ดอกบัวกำลังเบ่งบาน"></div>
         ${cfg.messages.thanks.map((m, i) => i === 0 ? `<h2 class="pr-h">${esc(m)}</h2>` : `<p class="pr-lead">${esc(m)}</p>`).join('')}
         <div class="pr-card pr-sum">
             <div><span>วันที่</span><b>${typeof formatThaiDate === 'function' ? formatThaiDate(r.date) : r.date}</b></div>
