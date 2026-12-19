@@ -3,11 +3,13 @@
  * - Admin: เมนู "ข้อมูลระบบ" (Frontend/Backend/ความเข้ากันได้/Version History)
  * - ตรวจไฟล์เก่าใน Cache: เทียบกับ version.json (ขอครั้งเดียวต่อการเปิดหน้า · ไม่เรียก Apps Script)
  */
-window.VOCP_BUILD = { version: '18b7', date: '2026-12-20', time: '03:00', backend: '2026-12-20b7' };
+window.VOCP_BUILD = { version: '18b8', date: '2026-12-20', time: '02:00', backend: '2026-12-20b8' };
 
 /* ประวัติเวอร์ชัน (ล่าสุด → เก่าสุด) · env: real = ระบบจริง, trial = ระบบทดลอง
  * หลักฐาน: git commit ใน repo vocp-groups / รายการ Deploy ของ Apps Script · รายการที่ไม่มีหลักฐานชัดระบุไว้ใน note */
 window.VOCP_HISTORY = [
+    { v: '18b8', env: 'trial', at: '2026-12-20 02:00', by: 'Claude Code ตามคำสั่งเพิ่มเติมชุดที่ 1 (Live Classroom Interactive)', backend: '2026-12-20b8', deploy: 'Apps Script ระบบทดลอง (URL เดิม)',
+      backup: 'git tag backup-18b7-trial', added: ['แถบเครื่องมือห้องเรียนสด 10 อย่าง + จอนำเสนอแยกหน้าต่างเดียว', 'Live Poll 6 รูปแบบ (กราฟแท่ง/วงกลม)', 'Word Cloud 4 รูปทรง + ซ่อนคำ + PNG', 'สุ่มกลุ่มนำเสนอ', 'จับเวลากิจกรรม', 'Q&A', 'Live Reflection (ต้องยินยอม)', 'นำภาวนาร่วมกัน (ใช้ห้องสวดมนต์เดิม)', 'สรุปผลหลังเรียน Excel/PDF/PNG', 'การ์ดกิจกรรมสดของนักศึกษา'], rollback: '18b7' },
     { v: '18b7', env: 'trial', at: '2026-12-20 03:00', by: 'Claude Code ตามคำสั่งพัฒนาระบบชุดที่ 1 (20.12.2569)', backend: '2026-12-20b7', deploy: 'Apps Script ระบบทดลอง (URL เดิม)',
       backup: 'git tag backup-18b6-trial + โฟลเดอร์ สำรอง18b6-20261220-0058', added: ['เมนูนักศึกษา 1–8', 'Quick Access เช็กอิน/เช็กใจ', 'พลังชีวิต 1–10', 'ห้องเรียนสด + จอนำเสนอแยก', 'สถานะการอ่าน Reflection', 'สิทธิ์ตรวจงาน', 'สลับมุมมอง 5 บทบาท', 'แถบวันเกิด', 'ฝากเรื่องฝากใจ'], rollback: '18b6' },
     { v: '18b6', env: 'trial', at: '2026-12-19 15:00', by: 'Claude Code ตามคำสั่งผู้ดูแลระบบ', backend: '2026-12-19b6', deploy: 'Apps Script ระบบทดลอง (URL เดิม)',

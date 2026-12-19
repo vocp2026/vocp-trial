@@ -30,7 +30,7 @@
         const refl = ses && typeof reflectionHasContent === 'function' && reflectionHasContent(att.reflection);
         const sub = (time, ok, wait) => time ? `<small>${ok ? '✓ ' : ''}${esc(time)}${ok ? '' : ' • ' + wait}</small>` : '';
         const btn = (cls, ic, label, small, on, done) => `<button type="button" class="qa-btn ${done ? 'is-done' : ''}" style="--qa:${cls}" ${on && !ro ? `onclick="${on}"` : 'disabled'}><span class="qa-ic" aria-hidden="true">${ic}</span><span>${label}</span>${small || ''}</button>`;
-        return `<div class="qa-head"><b>เข้าเรียนวันนี้</b><span>${ses ? esc(formatThaiDate(ses.date)) + ' • ' + esc(sessionDisplayTitle(ses)) : 'วันนี้ไม่มีคาบเรียนในตาราง'}</span></div>
+        return `${typeof v8StudentCard === 'function' ? v8StudentCard() : ''}<div class="qa-head"><b>เข้าเรียนวันนี้</b><span>${ses ? esc(formatThaiDate(ses.date)) + ' • ' + esc(sessionDisplayTitle(ses)) : 'วันนี้ไม่มีคาบเรียนในตาราง'}</span></div>
         <div class="qa-row" role="group" aria-label="ทางลัดเข้าเรียน">
             ${btn('#E7F5EA', '🌿', 'เช็กอิน • เช็กใจ', att.checkInTime ? sub(att.checkInTime + ' เข้าเรียน', ans('in'), 'ยังไม่เช็กใจ') : '', ses ? `v7QaIn('${sid}')` : '', inDone)}
             ${btn('#FDF3D2', '🌙', 'เช็กเอาต์ • เช็กใจ', att.checkOutTime ? sub(att.checkOutTime + ' ออกเรียน', ans('out'), 'ยังไม่เช็กใจ') : '', ses && att.checkInTime ? `v7QaOut('${sid}')` : '', outDone)}
@@ -176,6 +176,7 @@
     window.v7LcToggle = function (k, on) { lc.show[k] = !!on; lcPresentUpdate(true); };
     window.v7LcPhase = function (p) { lc.phase = p; renderApp(); lcPresentUpdate(true); };
     function lcPhase() {
+        if (window.v8 && (v8.screen === 'checkin' || v8.screen === 'checkout')) return v8.screen === 'checkout' ? 'out' : 'in';
         if (lc.phase) return lc.phase;
         const st = lc.data ? lcStats(lc.data.rows) : null;
         return st && st.checkout > 0 ? 'out' : 'in';
@@ -199,7 +200,8 @@
             </div>
             <div class="lc-private">🔒 <b>ข้อมูลส่วนตัวผู้สอน</b> — ไม่แสดงบนจอ Zoom</div>
             <div id="lc-body">${lcBodyHtml()}</div>
-            <section class="lc-present">
+            ${typeof v8Panel === 'function' ? v8Panel() : ''}
+            <section class="lc-present" ${typeof v8Panel === 'function' ? 'hidden' : ''}>
                 <h3>เลือกสิ่งที่จะแสดงบน Zoom</h3>
                 <div class="lc-phase" role="group" aria-label="ช่วงเวลา"><button type="button" class="${ph === 'in' ? 'on' : ''}" onclick="v7LcPhase('in')">เช็กอิน • เช็กใจ (ก่อนเรียน)</button><button type="button" class="${ph === 'out' ? 'on' : ''}" onclick="v7LcPhase('out')">เช็กเอาต์ • เช็กใจ (หลังเรียน)</button></div>
                 <div class="lc-tgs">${T('checkin', 'จำนวนผู้เช็กอิน')}${T('mind', 'จำนวนผู้เช็กใจ')}${T('checkout', 'จำนวนผู้เช็กเอาต์')}${T('mood', 'อารมณ์ภาพรวม')}${T('energy', 'พลังชีวิตเฉลี่ย')}${T('tree', 'ต้นไม้แห่งความรู้สึก')}${T('compare', 'เปรียบเทียบก่อน/หลังเรียน')}</div>
@@ -227,6 +229,7 @@
     .foot{text-align:right;padding:0 26px 10px;color:#7A8A7E;font-size:13px}
     @media (max-width:900px){.main{grid-template-columns:1fr}}@media (prefers-reduced-motion:reduce){.grow img,.bloom img,.bloom:after{animation:none}}`;
     window.v7LcPresent = function () {
+        if (typeof v8Present === 'function') return v8Present();
         if (!lc.data) return showToast('รอโหลดข้อมูลคาบเรียนก่อน', 'error');
         let w = lc.win && !lc.win.closed ? lc.win : window.open('', 'vocp-live-present', 'width=1280,height=760');
         if (!w) return showToast('เบราว์เซอร์บล็อกหน้าต่างใหม่ — กรุณาอนุญาตป๊อปอัปสำหรับเว็บไซต์นี้', 'error');
@@ -242,6 +245,7 @@
     function lcPresentUpdate(force) {
         const w = lc.win;
         if (!w || w.closed || !lc.data) return;
+        if (window.v8 && v8.screen && v8.screen !== 'checkin' && v8.screen !== 'checkout') return; // 18b8: จอกำลังแสดงกิจกรรมอื่น
         const doc = w.document, root = doc.getElementById('root'); if (!root) return;
         const st = lcStats(lc.data.rows), ph = lcPhase(), S = lc.show, out = ph === 'out';
         const base = new URL('live/', location.href).href;
@@ -460,4 +464,6 @@
         try { await lmsCall('lmsFjSend', body); fj.open[id] = true; showToast('บันทึกแล้ว'); fjLoad(true); }
         catch (e) { showToast(e.message, 'error'); }
     };
+    // 18b8: ให้ Live Classroom Interactive ใช้ร่วม
+    Object.assign(window, { v7lcStats: lcStats, v7lcFetch: lcFetch, v7lcPresentUpdate: lcPresentUpdate, v7PRES_CSS: PRES_CSS, v7MOOD: { MOOD_EMOJI, MOODS_IN, MOODS_OUT, MOOD_BG, MIN_GROUP }, v7lcSessions: lcSessions });
 })();
