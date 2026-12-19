@@ -462,8 +462,9 @@ function prDoneHtml() {
     const t = d => new Date(d).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
     const saved = prSavedMed(r.id);
     const canSave = isStudent() && netMin >= 1;
-    return `<section class="pr-med pr-done">
-        <div class="pr-tree" role="img" aria-label="ดอกบัวกำลังเบ่งบาน"></div>
+    const anim = pm.bloomShown !== r.id; pm.bloomShown = r.id; // ภาพบัวบานเล่นครั้งเดียวต่อการภาวนาหนึ่งครั้ง
+    return `<section class="pr-med pr-done${anim ? ' pr-anim' : ''}">
+        <div class="pr-tree" role="img" aria-label="ดอกบัวกำลังเบ่งบาน"><span class="pr-bud"></span><span class="pr-bloom"></span></div>
         ${cfg.messages.thanks.map((m, i) => i === 0 ? `<h2 class="pr-h">${esc(m)}</h2>` : `<p class="pr-lead">${esc(m)}</p>`).join('')}
         <div class="pr-card pr-sum">
             <div><span>วันที่</span><b>${typeof formatThaiDate === 'function' ? formatThaiDate(r.date) : r.date}</b></div>

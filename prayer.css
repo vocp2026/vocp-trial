@@ -83,7 +83,18 @@ textarea.pr-in { min-height: auto; }
 .pr-tag { font-style: italic; color: #5d6f4f; margin: .5rem 0 0; }
 .pr-time.pr-hidden { opacity: 0; }
 /* สรุปหลังภาวนา */
-.pr-done .pr-tree { width: 320px; max-width: 90%; aspect-ratio: 720 / 507; height: auto; background-image: url(prayer/lotus-bloom.webp); margin: 0 auto .4rem; background-size: contain; background-repeat: no-repeat; background-position: center; }
+.pr-done .pr-tree { position: relative; width: 320px; max-width: 90%; aspect-ratio: 720 / 507; height: auto; margin: 0 auto .4rem; }
+.pr-done .pr-tree > span { position: absolute; inset: 0; background-repeat: no-repeat; background-position: center; background-size: contain; }
+.pr-done .pr-bloom { background-image: url(prayer/lotus-bloom.webp); }
+.pr-done .pr-bud { background-image: url(prayer/lotus-bud.webp); background-size: auto 78%; background-position: center 40%; opacity: 0; }
+/* ดอกตูมค่อย ๆ ปรากฏ แล้วจางเป็นดอกบัวบาน (~4 วินาที) จากนั้นข้อความค่อย ๆ ขึ้น */
+.pr-done.pr-anim .pr-bud { animation: prBud 3.4s ease-in-out both; }
+.pr-done.pr-anim .pr-bloom { animation: prBloom 2.6s ease-out 1.5s both; }
+.pr-done.pr-anim > :not(.pr-tree) { animation: prFadeUp 1.2s ease-out 3.4s both; }
+@keyframes prBud { 0% { opacity: 0; transform: translateY(10px) scale(.9); } 25% { opacity: 1; transform: translateY(0) scale(1); } 55% { opacity: 1; transform: scale(1.04); } 100% { opacity: 0; transform: scale(1.2); filter: blur(3px); } }
+@keyframes prBloom { 0% { opacity: 0; transform: scale(.82); filter: blur(6px); } 60% { filter: blur(0); } 100% { opacity: 1; transform: scale(1); filter: blur(0); } }
+@keyframes prFadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pr-done.pr-anim .pr-bud, .pr-done.pr-anim .pr-bloom, .pr-done.pr-anim > :not(.pr-tree) { animation: none; } .pr-done .pr-bud { opacity: 0; } }
 .pr-sum { display: grid; gap: .35rem; }
 .pr-sum div { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px dashed #eadfc4; padding: .2rem 0; }
 .pr-sum div:last-child { border-bottom: 0; }
