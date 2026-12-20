@@ -4,6 +4,7 @@
 // ไม่เก็บใน appData จึงไม่ติดไปกับไฟล์สำรองข้อมูลของ Admin
 // =========================================================================
 const SF_EMOJI = [['🎁', 'ส่งความสุข'], ['💐', 'ส่งความปรารถนาดี'], ['🪷', 'ส่งความสงบงาม'], ['🎂', 'สุขสันต์วันเกิด'], ['💛', 'ส่งกำลังใจ'], ['🙏', 'ขอบคุณ ร่วมอนุโมทนา และอวยพร'], ['🎉', 'ร่วมฉลอง'], ['☕', 'พักผ่อนให้สบาย'], ['🍹', 'เติมความสดชื่น']];
+const SF_REPLY = [['🙏', 'ขอบคุณ'], ['💛', 'ส่งใจ'], ['🥰', 'ซาบซึ้งใจ'], ['🪷', 'อนุโมทนา'], ['😊', 'ยิ้มรับ'], ['🤗', 'กอดอุ่น ๆ'], ['💐', 'ส่งดอกไม้ตอบ'], ['🎉', 'ดีใจมาก']]; // 18b8
 const SF_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 const SF_PHOTO_MAX = 40000; // ตัวอักษร base64 ต่อรูป (เก็บในช่องเดียวของ Google Sheet)
 let sfData = null, sfPhotos = {}, sfWant = [], sfTimer = null, sfDraft = null, sfPick = [], sfBusy = false;
@@ -38,7 +39,7 @@ function sfAvatar() { return sfData && sfData.me.photoAt ? sfPhoto(sfData.me.id,
 function sfMenu() {
     if (!sfData) return '';
     return `<button type="button" class="vp-drop-row" onclick="toggleProfileMenu(false); sfOpenProfile()">${vpIcon('user')}<span>โปรไฟล์ของฉัน</span></button>
-        <button type="button" class="vp-drop-row" onclick="toggleProfileMenu(false); sfOpenInbox()">${vpIcon('bubble')}<span>กล่องข้อความแห่งการเกื้อกูล</span>${sfData.hasNew ? '<em>ใหม่</em>' : ''}</button>${sfData.teachers ? `
+        <button type="button" class="vp-drop-row" onclick="toggleProfileMenu(false); sfOpenInbox()">${vpIcon('bubble')}<span>กล่องข้อความแห่งการเกื้อกูล</span>${sfHasNew() ? '<em>ใหม่</em>' : ''}</button>${sfData.teachers ? `
         <button type="button" class="vp-drop-row" onclick="toggleProfileMenu(false); sfOpenTeachers()">${vpIcon('teach')}<span>คณาจารย์ผู้สอน</span></button>` : ''}`;
 }
 async function sfSend(action, params) {
@@ -165,7 +166,8 @@ function sfOpenBirthdays() {
     if (!list.length) return;
     openModal('วันเกิดเพื่อนร่วมรุ่นวันนี้', `<div class="bd-pop">${list.map((x, i) => `<div class="bd-card"><div class="bd-ph">${x.photoAt ? sfPhoto(x.id, x.photoAt) : '🎂'}</div>
         <div class="bd-info"><b>${escapeHTML(x.name)}</b><span>${x.nickname ? 'ชื่อเล่น ' + escapeHTML(x.nickname) + ' • ' : ''}${VP_ROLE[x.role] || ''} • วันเกิด ${sfDate(x.day, x.month)}</span></div>
-        ${x.accept ? `<button type="button" class="vp-btn" onclick="closeModal(); sfOpenWish(${i})">${x.sent ? 'แก้ไขคำอวยพรของฉัน' : '🎁 ส่งความสุข'}</button>` : ''}</div>`).join('')}
+        ${x.accept ? `<button type="button" class="vp-btn" onclick="closeModal(); sfOpenWish(${i})">${x.sent ? 'แก้ไขคำอวยพรของฉัน' : '🎁 ส่งความสุข'}</button>` : ''}
+        ${x.sent && x.sent.reply ? `<div class="sf-reply bd-rp"><span class="sf-note">💌 คำตอบกลับ</span>${sfEm(x.sent.reply.emojis || [], SF_REPLY)}${x.sent.reply.message ? `<p>${escapeHTML(x.sent.reply.message)}</p>` : ''}</div>` : ''}</div>`).join('')}
         <p class="sf-note">แสดงเฉพาะวันและเดือนเกิด ไม่แสดงปีเกิดและอายุ · เฉพาะผู้รับเท่านั้นที่เห็นคำอวยพรของท่าน</p></div>`);
     if (typeof sfWantPhotos === 'function') sfWantPhotos(list.map(x => x.id));
 }
@@ -195,12 +197,53 @@ async function sfSubmitWish(ev, to) {
 }
 
 // ---------- 3. กล่องข้อความแห่งการเกื้อกูล ----------
+// 18b8: เจ้าของวันเกิดตอบกลับผู้อวยพรด้วย Emoji และ/หรือข้อความ · ผู้อวยพรเห็นคำตอบในกล่องข้อความของตน
+const sfReplySeenKey = () => 'sfReplySeen_' + ((sfData && sfData.me && sfData.me.id) || '');
+function sfHasNew() {
+    if (!sfData) return false;
+    const r = (sfData.replies || [])[0];
+    let seen = ''; try { seen = localStorage.getItem(sfReplySeenKey()) || ''; } catch (e) { /* ไม่มี */ }
+    return !!sfData.hasNew || !!(r && String(r.at) > seen);
+}
+const sfEm = (list, ems) => list.length ? `<div class="e" role="img" aria-label="${list.map(e => (ems.find(v => v[0] === e) || [e, ''])[1]).join(', ')}">${list.map(escapeHTML).join('')}</div>` : '';
+let sfRpPick = {};
+function sfReplyBox(w) {
+    const r = w.reply, ro = !!(currentSession && currentSession.viewAs);
+    const shown = r ? `<div class="sf-reply"><span class="sf-note">คำตอบกลับของท่าน • ${escapeHTML(new Date(r.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }))}</span>${sfEm(r.emojis || [], SF_REPLY)}${r.message ? `<p>${escapeHTML(r.message)}</p>` : ''}</div>` : '';
+    if (ro) return shown;
+    return `${shown}<details class="sf-rp" ${r ? '' : ''}><summary>${r ? '✏️ แก้ไขคำตอบกลับ' : '💌 ตอบกลับและส่ง Emoji'}</summary>
+        <div class="sf-em sf-em-sm">${SF_REPLY.map(([e, t], k) => `<button type="button" aria-pressed="${!!(r && (r.emojis || []).includes(e))}" onclick="sfRpToggle(this, '${escapeHTML(w.id)}', ${k})"><i>${e}</i>${t}</button>`).join('')}</div>
+        <textarea rows="2" maxlength="300" id="sf-rp-${escapeHTML(w.id)}" placeholder="ขอบคุณสำหรับคำอวยพรนะคะ/ครับ">${escapeHTML((r && r.message) || '')}</textarea>
+        <div class="sf-rp-act"><button type="button" class="vp-btn" onclick="sfSendReply('${escapeHTML(w.id)}', this)">ส่งคำตอบกลับ</button>${r ? `<button type="button" onclick="sfSendReply('${escapeHTML(w.id)}', this, true)">ยกเลิกคำตอบกลับ</button>` : ''}</div>
+        <p class="sf-note">🔒 เฉพาะ ${escapeHTML(w.fromName)} เท่านั้นที่เห็นคำตอบนี้</p></details>`;
+}
+function sfRpToggle(btn, id, k) {
+    const e = SF_REPLY[k][0], w = (sfData.wishes || []).find(x => x.id === id);
+    if (!sfRpPick[id]) sfRpPick[id] = (w && w.reply && w.reply.emojis || []).slice();
+    const on = !sfRpPick[id].includes(e);
+    sfRpPick[id] = on ? sfRpPick[id].concat(e) : sfRpPick[id].filter(v => v !== e);
+    btn.setAttribute('aria-pressed', String(on));
+}
+async function sfSendReply(id, btn, clear) {
+    const w = (sfData.wishes || []).find(x => x.id === id); if (!w) return;
+    const emojis = clear ? [] : (sfRpPick[id] || (w.reply && w.reply.emojis) || []).slice();
+    const message = clear ? '' : ((document.getElementById('sf-rp-' + id) || {}).value || '').trim();
+    if (!clear && !emojis.length && !message) return showToast('กรุณาเลือก Emoji หรือพิมพ์ข้อความ', 'error');
+    if (clear && !confirm('ยกเลิกคำตอบกลับนี้?')) return;
+    btn.disabled = true;
+    if (!await sfSend('lmsWishReply', { id, emojis, message })) { btn.disabled = false; return; }
+    delete sfRpPick[id]; showToast(clear ? 'ยกเลิกคำตอบกลับแล้ว' : 'ส่งคำตอบกลับแล้ว 💌'); sfOpenInbox();
+}
 function sfOpenInbox() {
     if (!sfData) return;
-    const list = sfData.wishes || [];
-    openModal('กล่องข้อความแห่งการเกื้อกูล', `<div class="sf"><p class="sf-note">🔒 ในระบบนี้ เฉพาะท่านเท่านั้นที่เห็นคำอวยพรเหล่านี้</p>${list.length ? list.map(w => `<article class="sf-msg">${sfPhoto(w.fromId, w.photoAt)}<div><b>${escapeHTML(w.fromName)}</b> <span class="sf-note">${formatThaiDate(w.date)}</span>
-        ${w.emojis.length ? `<div class="e" role="img" aria-label="${w.emojis.map(e => (SF_EMOJI.find(v => v[0] === e) || [e, ''])[1]).join(', ')}">${w.emojis.map(escapeHTML).join('')}</div>` : ''}${w.message ? `<p>${escapeHTML(w.message)}</p>` : ''}<button type="button" onclick="sfDeleteWish('${escapeHTML(w.id)}')">ลบข้อความนี้</button></div></article>`).join('') : '<div class="vp-empty">ยังไม่มีคำอวยพร</div>'}</div>`);
-    if (sfData.hasNew) sfSend('lmsWishesSeen', {}).then(r => { if (r) renderApp(); });
+    const list = sfData.wishes || [], replies = sfData.replies || [];
+    const repliesHtml = replies.length ? `<h3 class="sf-h">💌 คำตอบกลับจากเจ้าของวันเกิด</h3>${replies.map(r => `<article class="sf-msg sf-msg-rp">${sfPhoto(r.toId, r.photoAt)}<div><b>${escapeHTML(r.toNickname ? r.toName + ' (' + r.toNickname + ')' : r.toName)}</b> <span class="sf-note">ตอบคำอวยพรวันเกิด ${formatThaiDate(r.date)}</span>
+        ${sfEm(r.emojis, SF_REPLY)}${r.message ? `<p>${escapeHTML(r.message)}</p>` : ''}</div></article>`).join('')}<h3 class="sf-h">🎁 คำอวยพรที่ท่านได้รับ</h3>` : '';
+    openModal('กล่องข้อความแห่งการเกื้อกูล', `<div class="sf"><p class="sf-note">🔒 ในระบบนี้ เฉพาะท่านเท่านั้นที่เห็นข้อความเหล่านี้</p>${repliesHtml}${list.length ? list.map(w => `<article class="sf-msg">${sfPhoto(w.fromId, w.photoAt)}<div><b>${escapeHTML(w.fromName)}</b> <span class="sf-note">${formatThaiDate(w.date)}</span>
+        ${sfEm(w.emojis, SF_EMOJI)}${w.message ? `<p>${escapeHTML(w.message)}</p>` : ''}${sfReplyBox(w)}<button type="button" onclick="sfDeleteWish('${escapeHTML(w.id)}')">ลบข้อความนี้</button></div></article>`).join('') : '<div class="vp-empty">ยังไม่มีคำอวยพร</div>'}</div>`);
+    if (replies[0]) { try { localStorage.setItem(sfReplySeenKey(), String(replies[0].at)); } catch (e) { /* ไม่มี */ } }
+    if (sfData.hasNew && !(currentSession && currentSession.viewAs)) sfSend('lmsWishesSeen', {}).then(r => { if (r) renderApp(); });
+    else renderApp();
 }
 async function sfDeleteWish(id) {
     if (!confirm('ลบคำอวยพรนี้? ลบแล้วเรียกคืนไม่ได้')) return;

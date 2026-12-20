@@ -127,7 +127,7 @@ function vpTasksStaff(cs) {
 function vpShell(navItems, content) {
     const role = currentSession.role, replays = ensureDefaultReplays(appData).length, onReplay = currentTab === 'replays';
     const tasks = vpTasks().filter(t => t.n > 0);
-    if (sfData && sfData.hasNew) tasks.unshift({ icon: 'bubble', label: 'มีคำอวยพรวันเกิดถึงท่าน', n: 'ใหม่', go: "vpSetOpen('bell', false); sfOpenInbox()" });
+    if (sfData && (typeof sfHasNew === 'function' ? sfHasNew() : sfData.hasNew)) tasks.unshift({ icon: 'bubble', label: sfData.hasNew ? 'มีคำอวยพรวันเกิดถึงท่าน' : 'มีคำตอบกลับจากเจ้าของวันเกิด', n: 'ใหม่', go: "vpSetOpen('bell', false); sfOpenInbox()" });
     return `
     <div class="vp-app">
         <header class="vp-top">

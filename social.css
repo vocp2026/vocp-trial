@@ -24,3 +24,17 @@
 .sf-teach { display: grid; gap: .9rem; min-width: 0; padding: 1rem; border: 1px solid #CFE5DA; border-radius: 1.1rem; } .sf-teach legend { padding: 0 .5rem; font-weight: 700; }
 .sf-o[hidden] { display: none; } .sf-o input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 @media (max-width: 479px) { .sf-ph.big { width: 6rem; height: 6rem; } .sf-bday .vp-btn { width: 100%; } }
+
+/* 18b8: ตอบกลับคำอวยพร */
+.sf-h { font-size: 1.02rem; font-weight: 800; color: #0F6148; margin: .4rem 0 0; }
+.sf-msg-rp { background: #FFF9EE; border-color: #F0DDB4; }
+.sf-reply { margin: .5rem 0; padding: .6rem .8rem; border-radius: .9rem; background: #F1F7F4; border-left: 4px solid #DDBB6C; }
+.sf-reply .e { font-size: 1.6rem; } .sf-reply p { margin: .2rem 0 0; white-space: pre-wrap; }
+.bd-card .bd-rp { flex-basis: 100%; }
+.bd-card { flex-wrap: wrap; }
+.sf-rp { margin: .5rem 0; } .sf-rp summary { cursor: pointer; font-weight: 700; color: #0F6148; padding: .3rem 0; }
+.sf-rp textarea { width: 100%; margin-top: .5rem; padding: .6rem .8rem; border-radius: .8rem; border: 1px solid #CFE5DA; }
+.sf-em.sf-em-sm { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin-top: .5rem; }
+.sf-em.sf-em-sm button { padding: .4rem .2rem; font-size: .8rem; } .sf-em.sf-em-sm i { font-size: 1.5rem; }
+.sf-rp-act { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; align-items: center; }
+@media (max-width: 479px) { .sf-em.sf-em-sm { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
