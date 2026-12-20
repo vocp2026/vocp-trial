@@ -153,3 +153,8 @@
 .fj-item.unread { border-left: 4px solid #E0A93B; }
 @media (min-width: 760px) { .fj-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fj-form > button { grid-column: 1 / -1; justify-self: start; } }
 .mf-bats10 .mf-batbtn .mf-check { position: absolute; top: .15rem; right: .3rem; font-style: normal; color: #3F9B4A; font-weight: 800; }
+
+/* 18b8: พลังชีวิตกลับเป็นรูปแบตเตอรี่ */
+.mf-bats10 .mf-batbtn { gap: .3rem; padding: .55rem .35rem .45rem; min-height: 0; }
+.mf-bats10 .mf-batbtn .mf-bat { width: 100%; max-width: 76px; }
+.mf-bats10 .mf-batbtn span { font-size: 1rem; line-height: 1; }
