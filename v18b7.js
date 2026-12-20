@@ -62,7 +62,7 @@
         if (va && role === 'student') return;
         if (role === 'admin' || role === 'teacher' || role === 'ta') { // 18b8: เพิ่ม TA
             const i = navItems.findIndex(x => x.id === (role === 'teacher' ? 'teaching' : 'overview'));
-            navItems.splice(i >= 0 ? i + 1 : 1, 0, { id: 'live_class', label: 'ห้องเรียนสด' });
+            navItems.splice(i >= 0 ? i + 1 : 1, 0, { id: 'live_class', label: 'Live Classroom' });
         }
         if (va) return;
         if (role === 'admin') navItems.push({ id: 'view_switch', label: 'สลับมุมมองผู้ใช้งาน' });
@@ -158,16 +158,27 @@
             <td>${r.inTime ? esc(tOf(r.inAt, r.inTime)) : '<span class="lc-dash">—</span>'}</td><td>${r.inSavedAt ? esc(hms(r.inSavedAt)) : '<span class="lc-dash">—</span>'}</td><td>${lcMood(r.inMood, r.inEnergy)}</td>
             <td>${r.outTime ? esc(tOf(r.outAt, r.outTime)) : '<span class="lc-dash">—</span>'}</td><td>${r.outSavedAt ? esc(hms(r.outSavedAt)) : '<span class="lc-dash">—</span>'}</td><td>${lcMood(r.outMood, r.outEnergy)}</td></tr>`).join('')
             : '<tr><td colspan="9" class="lc-empty">ไม่มีรายชื่อตามเงื่อนไขนี้</td></tr>'}</tbody></table></div>
-        <p class="lc-foot">อัปเดตล่าสุด ${esc(hms(d.serverAt))} • อัปเดตอัตโนมัติทุก 8 วินาทีขณะเปิดหน้านี้ • เวลาเช็กอิน/เอาต์ที่มีวินาทีคือเวลาที่เซิร์ฟเวอร์รับบันทึก (ข้อมูลก่อน 18b7 แสดงเป็นชั่วโมง:นาที) • ข้อมูลรายบุคคลนี้ไม่แสดงบนจอนำเสนอ</p>`;
+        <p class="lc-foot">อัปเดตล่าสุด ${esc(hms(d.serverAt))} • อัปเดตอัตโนมัติทุก 5 วินาทีขณะเปิดหน้านี้หรือจอนำเสนอ • เวลาเช็กอิน/เอาต์ที่มีวินาทีคือเวลาที่เซิร์ฟเวอร์รับบันทึก (ข้อมูลก่อน 18b7 แสดงเป็นชั่วโมง:นาที) • ข้อมูลรายบุคคลนี้ไม่แสดงบนจอนำเสนอ</p>`;
     }
+    // 18b11: ตัวเลขสรุปย่อในแผงเครื่องมือ (เครื่องมืออยู่ด้านบน ตารางรายชื่ออยู่ด้านล่าง)
+    function lcCountsHtml() {
+        const d = lc.data; if (!d) return 'กำลังโหลดจำนวนผู้เช็กอิน…';
+        const st = lcStats(d.rows);
+        return `👥 เช็กอิน <b>${st.checkin}</b>/${st.n} · 🤍 เช็กใจก่อน <b>${st.mindIn}</b> · 🌙 เช็กเอาต์ <b>${st.checkout}</b> · เช็กใจหลัง <b>${st.mindOut}</b> <small>· อัปเดต ${esc(hms(d.serverAt))}</small>`;
+    }
+    window.v7lcCountsHtml = lcCountsHtml;
     function lcPaint() {
         const el = document.getElementById('lc-body'); if (el) el.innerHTML = lcBodyHtml();
         const tm = document.getElementById('lc-live'); if (tm) tm.textContent = lc.busy ? 'กำลังอัปเดต…' : 'อัปเดตสด';
+        const ck = document.getElementById('v8-ckn'); if (ck) ck.innerHTML = lcCountsHtml();
         lcPresentUpdate();
     }
-    async function lcFetch() {
-        if (!lc.sesId || lc.busy) return;
-        lc.busy = true;
+    // 18b11: อัปเดตเร็วขึ้น (ทุก 5 วินาที) · กันเรียกซ้ำถี่ · คำขอค้างเกิน 20 วินาทีให้ลองใหม่ (เดิมค้างแล้วหยุดอัปเดตทั้งคาบ)
+    async function lcFetch(force) {
+        const now = Date.now();
+        if (lc.busy && now - (lc.busyAt || 0) > 20000) lc.busy = false;
+        if (!lc.sesId || lc.busy || (!force && now - (lc.lastAt || 0) < 4000)) return;
+        lc.busy = true; lc.busyAt = now; lc.lastAt = now;
         try { const d = await lmsCall('lmsLiveClass', { sessionId: lc.sesId }); if (d.sessionId === lc.sesId) { lc.data = d; lc.err = ''; } }
         catch (e) { lc.err = e.message || 'โหลดไม่สำเร็จ'; if (e.auth) { lcStop(); return handleAuthExpired(e.message); } }
         finally { lc.busy = false; }
@@ -180,10 +191,10 @@
             if (currentTab !== 'live_class' || !currentSession) { if (!(lc.win && !lc.win.closed)) { lcStop(); } else if (document.visibilityState !== 'hidden' || (lc.win && !lc.win.closed)) lcFetch(); return; }
             if (document.visibilityState === 'hidden' && !(lc.win && !lc.win.closed)) return;
             lcFetch();
-        }, 8000);
+        }, 5000);
     }
     window.v7LcFilter = function (k) { lc.filter = lc.filter === k ? 'all' : k; lcPaint(); };
-    window.v7LcSession = function (id) { lc.sesId = id; lc.data = null; lc.lastKeys = {}; lc.filter = 'all'; renderApp(); lcFetch(); };
+    window.v7LcSession = function (id) { lc.sesId = id; lc.data = null; lc.lastKeys = {}; lc.filter = 'all'; renderApp(); lcFetch(true); };
     window.v7LcSearch = function (v) { lc.q = v; lcPaint(); };
     window.v7LcGroup = function (v) { lc.group = v; lcPaint(); };
     window.v7LcExport = function () {
@@ -193,7 +204,7 @@
             r.outTime ? tOf(r.outAt, r.outTime) : '', hms(r.outSavedAt), r.outMood, lvl(r.outEnergy) || '']));
         const csv = '\ufeff' + lines.map(l => l.map(v => { const t = String(v == null ? '' : v); return /[",\n]|^[=+\-@]/.test(t) ? '"' + t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"' : t; }).join(',')).join('\r\n');
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = `ห้องเรียนสด-${d.date}-${d.sessionId}.csv`; document.body.appendChild(a); a.click(); a.remove();
+        a.download = `LiveClassroom-${d.date}-${d.sessionId}.csv`; document.body.appendChild(a); a.click(); a.remove();
         showToast('ส่งออกไฟล์สำหรับ Excel แล้ว');
     };
     window.v7LcToggle = function (k, on) { lc.show[k] = !!on; lcPresentUpdate(true); };
@@ -216,21 +227,26 @@
         const groups = [...new Set((appData.students || []).map(s => typeof classGroupOf === 'function' ? classGroupOf(s) : 0).filter(Boolean))].sort((a, b) => a - b);
         const ph = lcPhase(), T = (k, label) => `<label class="lc-tg"><input type="checkbox" ${lc.show[k] ? 'checked' : ''} onchange="v7LcToggle('${k}', this.checked)"> ${label}</label>`;
         return `<div class="lc-wrap">
-            <div class="lc-head"><h2>ห้องเรียนสด <span class="lc-badge">อาจารย์ / TA / Admin</span></h2><span class="lc-live" aria-live="polite"><i></i><span id="lc-live">อัปเดตสด</span></span></div>
-            ${va ? '<div class="lc-ro" role="note">👁 <b>โหมดดูอย่างเดียว</b> — เห็นหน้าห้องเรียนสดแบบที่ผู้ใช้งานนี้เห็น แต่เปิดกิจกรรม จอนำเสนอ หรือส่งออกข้อมูลไม่ได้</div>' : ''}
+            <div class="lc-head"><h2>Live Classroom <span class="lc-badge">อาจารย์ / TA / Admin</span></h2><span class="lc-live" aria-live="polite"><i></i><span id="lc-live">อัปเดตสด</span></span></div>
+            ${va ? '<div class="lc-ro" role="note">👁 <b>โหมดดูอย่างเดียว</b> — เห็นหน้า Live Classroom แบบที่ผู้ใช้งานนี้เห็น แต่เปิดกิจกรรม จอนำเสนอ หรือส่งออกข้อมูลไม่ได้</div>' : ''}
             <div class="lc-subjs" role="tablist" aria-label="เลือกรายวิชา">${subs.map(c => `<button type="button" role="tab" aria-selected="${c === lc.subj}" class="lc-subj ${c === lc.subj ? 'on' : ''}" onclick="v7LcSubject('${esc(c)}')"><b>${c === '_other' ? 'อื่น ๆ' : esc(c)}</b><span>${esc(c === '_other' ? 'ไม่ระบุรายวิชา' : lcSubjName(c))}</span>${mine.includes(c) ? '<em>วิชาของฉัน</em>' : ''}</button>`).join('')}</div>
             <h3 class="lc-subjh">${lc.subj === '_other' ? esc(lcSubjName(lc.subj)) : `${esc(lc.subj)} ${esc(lcSubjName(lc.subj))}`} <small>· ${list.length} คาบ</small></h3>
-            <div class="lc-bar">
+            <div class="lc-bar lc-bar-top">
                 <select onchange="v7LcSession(this.value)" aria-label="เลือกคาบเรียนของวิชานี้">${list.map(s => `<option value="${esc(s.id)}" ${s.id === lc.sesId ? 'selected' : ''}>${esc(formatThaiDate(s.date))} — ${esc(sessionDisplayTitle(s))}</option>`).join('')}</select>
+                <button type="button" class="lc-btn" onclick="v7LcRefresh()">🔄 อัปเดตรายชื่อ</button>
+                ${!va && currentSession.role === 'admin' && typeof zmOpen === 'function' ? `<button type="button" class="lc-btn" onclick="zmOpen('${esc(lc.sesId)}')" title="นำเข้า Participants Report ของคาบนี้">🎥 นำเข้าเวลา Zoom</button>` : ''}
+            </div>
+            ${va ? '<div class="lc-ro lc-ro-tools">🧰 เครื่องมือ Live Classroom (เช็กอิน/เช็กเอาต์บนจอ, Live Poll, Word Cloud, สุ่มกลุ่ม, จับเวลา, Q&A, Live Reflection, นำภาวนา, สรุปผล) — ใช้ได้เมื่อ Login ด้วยบัญชีตนเอง</div>' : (typeof v8Panel === 'function' ? v8Panel() : '')}
+            <section class="lc-roster" aria-label="ข้อมูลนักศึกษารายบุคคล">
+            <h3 class="lc-rosterh">📋 ข้อมูลนักศึกษารายคาบ</h3>
+            <div class="lc-bar">
                 <input type="search" placeholder="ค้นหา รหัส ชื่อ ชื่อเล่น" value="${esc(lc.q)}" oninput="v7LcSearch(this.value)" aria-label="ค้นหานักศึกษา">
                 <select onchange="v7LcGroup(this.value)" aria-label="กรองตามกลุ่ม"><option value="">ทุกกลุ่ม</option>${groups.map(g => `<option value="${g}" ${String(g) === lc.group ? 'selected' : ''}>กลุ่ม ${g}</option>`).join('')}</select>
                 ${va ? '' : '<button type="button" class="lc-btn" onclick="v7LcExport()">📥 ส่งออก Excel</button>'}
-                <button type="button" class="lc-btn" onclick="v7LcRefresh()">🔄 โหลดทันที</button>
-                ${!va && currentSession.role === 'admin' && typeof zmOpen === 'function' ? `<button type="button" class="lc-btn" onclick="zmOpen('${esc(lc.sesId)}')" title="นำเข้า Participants Report ของคาบนี้">🎥 นำเข้าเวลา Zoom</button>` : ''}
             </div>
             <div class="lc-private">🔒 <b>ข้อมูลส่วนตัวผู้สอน</b> — ไม่แสดงบนจอ Zoom</div>
             <div id="lc-body">${lcBodyHtml()}</div>
-            ${va ? '<div class="lc-ro lc-ro-tools">🧰 เครื่องมือห้องเรียนสด (เช็กอิน/เช็กเอาต์บนจอ, Live Poll, Word Cloud, สุ่มกลุ่ม, จับเวลา, Q&A, Live Reflection, นำภาวนา, สรุปผล) — ใช้ได้เมื่อ Login ด้วยบัญชีตนเอง</div>' : (typeof v8Panel === 'function' ? v8Panel() : '')}
+            </section>
             <section class="lc-present" ${va || typeof v8Panel === 'function' ? 'hidden' : ''}>
                 <h3>เลือกสิ่งที่จะแสดงบน Zoom</h3>
                 <div class="lc-phase" role="group" aria-label="ช่วงเวลา"><button type="button" class="${ph === 'in' ? 'on' : ''}" onclick="v7LcPhase('in')">เช็กอิน • เช็กใจ (ก่อนเรียน)</button><button type="button" class="${ph === 'out' ? 'on' : ''}" onclick="v7LcPhase('out')">เช็กเอาต์ • เช็กใจ (หลังเรียน)</button></div>
@@ -239,7 +255,7 @@
                 <p class="lc-foot">จอนำเสนอแสดงเฉพาะภาพรวม ไม่มีชื่อหรือข้อมูลรายบุคคล • อารมณ์และพลังชีวิตแสดงเมื่อมีผู้ตอบอย่างน้อย ${MIN_GROUP} คน • แชร์หน้าต่างนี้ใน Zoom ได้ทันที</p>
             </section></div>`;
     }
-    window.v7LcRefresh = function () { lcFetch(); };
+    window.v7LcRefresh = function () { lcFetch(true); };
 
     /* จอนำเสนอแยก: หน้าต่างใหม่ ได้รับเฉพาะค่าภาพรวมจากหน้านี้ (ไม่มี token · ไม่เรียกเซิร์ฟเวอร์เอง) */
     const PRES_CSS = `*{box-sizing:border-box}body{margin:0;font-family:"Sarabun","Noto Sans Thai",system-ui,sans-serif;background:#FBF7EC;color:#1E3B2C;min-height:100vh}

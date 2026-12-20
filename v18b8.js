@@ -57,7 +57,7 @@
         if (lc() && lc().sesId && v8.sesId !== lc().sesId) setTimeout(() => loadActs(), 0);
         if (v8.preview) setTimeout(previewUpdate, 30);
         ensureTick();
-        return `<section class="v8-panel" aria-label="เครื่องมือห้องเรียนสด">
+        return `<section class="v8-panel" aria-label="เครื่องมือ Live Classroom">
             <div class="v8-tools" role="tablist">${TOOLS.map(([k, ic, l]) => `<button type="button" role="tab" aria-selected="${v8.tool === k}" class="${v8.tool === k ? 'on' : ''}${v8.screen === k ? ' live' : ''}" onclick="v8Tool('${k}')"><span aria-hidden="true">${ic}</span>${l}</button>`).join('')}</div>
             <div class="v8-actions">
                 <button type="button" class="v8-pri" onclick="v8Present()">▶ เปิดจอนำเสนอแยก</button>
@@ -66,6 +66,7 @@
                 <button type="button" onclick="v8Hide()">${v8.hidden ? '▶ แสดงต่อ' : '⏸ ซ่อนผลชั่วคราว'}</button>
                 <button type="button" onclick="v8Full()">⛶ Full Screen</button>
                 <button type="button" class="v8-end" onclick="v8End()">⏹ จบกิจกรรม</button>
+                <button type="button" onclick="v8RefreshAll()" title="โหลดข้อมูลล่าสุด และวาดจอนำเสนอใหม่">🔄 อัปเดต</button>
                 <span class="v8-onair">${v8.screen ? `บนจอขณะนี้: <b>${esc(TNAME[v8.screen])}</b>${v8.hidden ? ' (ซ่อนอยู่)' : ''}` : 'ยังไม่ได้แสดงบนจอ'}</span>
             </div>
             ${v8.preview ? '<div class="v8-prev"><iframe id="v8-prev" title="Preview จอนำเสนอ"></iframe></div>' : ''}
@@ -88,6 +89,18 @@
         ? `<span class="v8-badge on">🟢 กำลังเปิดรับคำตอบ${a.closesAt ? ` • ปิดอัตโนมัติ ${esc(v7hms(a.closesAt))}` : ''}</span><button type="button" onclick="v8Ctl('${esc(a.id)}','close')">⏹ ปิดรับคำตอบ</button>`
         : `<button type="button" class="v8-pri" onclick="v8Ctl('${esc(a.id)}','open')">${a.status === 'closed' ? '🔁 เปิดรับอีกครั้ง' : '▶ เปิดรับคำตอบ'}</button>${a.status !== 'open' ? `<button type="button" onclick="v8Ctl('${esc(a.id)}','delete')">🗑 ลบ</button>` : ''}`}
         <button type="button" onclick="v8Refresh('${esc(a.id)}')">🔄 ผลล่าสุด</button></div>`;
+    // 18b11: ปุ่มอัปเดตของแผงเครื่องมือ — โหลดกิจกรรม ผล และจำนวนเช็กอินใหม่ แล้ววาดจอนำเสนอใหม่ทั้งหน้า
+    window.v8RefreshAll = async function () {
+        const s = v8.screen || v8.tool, a = curAct(s);
+        showToast('กำลังอัปเดต…');
+        const jobs = [loadActs(true)];
+        if (window.v7lcFetch) jobs.push(v7lcFetch(true));
+        if (s === 'summary') jobs.push(loadSummary());
+        await Promise.all(jobs);
+        const b = curAct(s) || a; if (b) await fetchRes(b, true);
+        presKey = ''; presUpdate(true); repaint();
+        showToast('อัปเดตแล้ว');
+    };
     window.v8Refresh = function (id) { fetchRes(v8.acts.find(a => a.id === id), true); };
     window.v8Ctl = async function (id, op) {
         if (op === 'delete' && !confirm('ลบกิจกรรมนี้? (ผลที่บันทึกไว้จะไม่แสดงในสรุป)')) return;
@@ -121,7 +134,8 @@
         const L = lc(), T = (k, label) => `<label class="lc-tg"><input type="checkbox" ${L.show[k] ? 'checked' : ''} onchange="v7LcToggle('${k}', this.checked)"> ${label}</label>`;
         return `<h3>${v8.tool === 'checkin' ? 'วันนี้...ใจของเราเป็นอย่างไร (ก่อนเรียน)' : 'หลังเรียนวันนี้...ใจเราเป็นอย่างไร'}</h3>
             <div class="lc-tgs">${T(v8.tool === 'checkin' ? 'checkin' : 'checkout', v8.tool === 'checkin' ? 'จำนวนผู้เช็กอิน' : 'จำนวนผู้เช็กเอาต์')}${T('mind', 'จำนวนผู้เช็กใจ')}${T('mood', 'อารมณ์ภาพรวม')}${T('energy', 'พลังชีวิตเฉลี่ย')}${T('tree', 'ต้นไม้แห่งความรู้สึก')}${v8.tool === 'checkout' ? T('compare', 'เปรียบเทียบก่อน/หลังเรียน') : ''}</div>
-            <p class="lc-foot">ตัวเลขอัปเดตอัตโนมัติจากตารางด้านบน • อารมณ์และพลังชีวิตแสดงเมื่อมีผู้ตอบอย่างน้อย ${v7MOOD.MIN_GROUP} คน</p>`;
+            <p class="v8-ckn" id="v8-ckn" aria-live="polite">${window.v7lcCountsHtml ? v7lcCountsHtml() : ''}</p>
+            <p class="lc-foot">ตัวเลขอัปเดตอัตโนมัติทุก 5 วินาที (รายชื่อรายบุคคลอยู่ด้านล่าง) • อารมณ์และพลังชีวิตแสดงเมื่อมีผู้ตอบอย่างน้อย ${v7MOOD.MIN_GROUP} คน</p>`;
     }
 
     /* ── 3 Live Poll ── */
@@ -396,7 +410,7 @@
     const prc = () => (typeof prCfgNow === 'function' ? prCfgNow() : { scenes: [], ambients: [], voices: [], books: [], bell: { startCount: 3, gapSec: 5, endCount: 1 } });
     let medAudio = null, voiceAudio = null;
     function medHtml() {
-        const c = prc(), M = v8.med;
+        const c0 = prc(), c = Object.assign({}, c0, { books: (c0.books || []).filter(x => x.kind !== 'link' && x.base) }), M = v8.med;
         if (!M.scene && c.scenes[0]) M.scene = c.scenes[0].id;
         if (!M.book && c.books[0]) { M.book = c.books[0].id; M.page = ((c.books[0].shortcuts || [])[0] || {}).page || 1; }
         const b = c.books.find(x => x.id === M.book);
@@ -411,13 +425,22 @@
             </div>
             <div class="v8-ctl">${M.running ? '<button type="button" onclick="v8MedPause()">⏸ หยุดพัก</button>' : `<button type="button" class="v8-pri" onclick="v8MedStart()">🔔 ${M.left < M.mins * 60 && M.left > 0 ? 'ทำต่อ' : 'เริ่มภาวนา (ตีระฆัง)'}</button>`}<button type="button" onclick="v8MedStop()">⏹ จบการภาวนา</button><button type="button" onclick="v8MedBell()">🔔 ตีระฆัง 1 ครั้ง</button></div>
             <p class="v8-big" id="v8-mleft">${fmt(M.running ? (M.endAt - Date.now()) / 1000 : M.left)}</p>
-            ${b ? `<div class="v8-form v8-2"><label>หนังสือ<select onchange="v8.med.book = this.value; v8.med.page = 1; v8RepaintTool(); v8PresMed()">${opt(c.books, M.book)}</select></label>
+            ${b ? `<div class="v8-form v8-2"><label>หนังสือ<select onchange="v8.med.book = this.value; v8.med.page = 1; v8.med.view = 'book'; v8RepaintTool(); v8PresMed()">${opt(c.books, M.book)}</select></label>
                 <label>บท<select onchange="v8MedPage(Number(this.value))"><option value="">— ไปยังบท —</option>${(b.shortcuts || []).concat(b.chapters || []).map(x => `<option value="${x.page}">${esc(x.label)} (หน้า ${x.page})</option>`).join('')}</select></label></div>
-                <div class="v8-ctl"><button type="button" onclick="v8MedPage(v8.med.page - 1)">◀ หน้าก่อน</button><b>หน้า ${M.page} / ${b.count || '?'}</b><button type="button" onclick="v8MedPage(v8.med.page + 1)">หน้าถัดไป ▶</button></div>` : ''}`;
+                <div class="v8-ctl"><button type="button" onclick="v8MedPage(v8.med.page - 1)">◀ หน้าก่อน</button><label class="v8-pg">หน้า <input type="number" min="1" max="${b.count || 1}" value="${M.page}" onchange="v8MedPage(Number(this.value))" aria-label="ไปหน้า"> / ${b.count || '?'}</label><button type="button" onclick="v8MedPage(v8.med.page + 1)">หน้าถัดไป ▶</button></div>` : ''}`;
     }
-    window.v8PresMed = () => presUpdate(true);
-    window.v8MedView = function (v) { v8.med.view = v; repaint(); presUpdate(true); };
-    window.v8MedPage = function (p) { const b = prc().books.find(x => x.id === v8.med.book); if (!b || !p) return; v8.med.page = Math.max(1, Math.min(b.count || 1, p)); v8.med.view = 'book'; repaint(); presUpdate(true); };
+    // 18b11: เปลี่ยนหน้า/บท/ภาพขณะนำภาวนา → จอนำเสนอเปลี่ยนตามทันที (เดิมเปลี่ยนเฉพาะเมื่อกด "แสดงผลบนจอ" ก่อน)
+    const medOnAir = () => { if (v8.screen !== 'meditation') { v8.screen = 'meditation'; v8.hidden = false; return true; } return false; };
+    function medPreload() { const M = v8.med, b = prc().books.find(x => x.id === M.book); if (!b || M.view !== 'book') return; [M.page + 1, M.page + 2].forEach(k => { if (k <= (b.count || 0)) { const i = new Image(); i.src = new URL(b.base + 'p' + String(k).padStart(3, '0') + '.' + (b.ext || 'png'), location.href).href; } }); }
+    window.v8PresMed = () => { const ch = medOnAir(); presUpdate(true); if (ch) renderApp(); };
+    window.v8MedView = function (v) { v8.med.view = v; medOnAir(); repaint(); presUpdate(true); renderApp(); medPreload(); };
+    window.v8MedPage = function (p) {
+        const b = prc().books.find(x => x.id === v8.med.book); if (!b || !p) return;
+        v8.med.page = Math.max(1, Math.min(b.count || 1, p)); v8.med.view = 'book';
+        const ch = medOnAir(); if (ch) renderApp(); else repaint();
+        if (!presDoc() && !v8.preview) showToast('เปิดจอนำเสนอแยกก่อน (▶ เปิดจอนำเสนอแยก) แล้วหน้าหนังสือจะขึ้นจอ');
+        presUpdate(true); medPreload();
+    };
     const src = u => (typeof prAudioSrc === 'function' ? prAudioSrc(u) : u);
     window.v8MedAmb = function (id) { v8.med.ambient = id; if (medAudio) { medAudio.pause(); medAudio = null; } const a = prc().ambients.find(x => x.id === id); if (a && v8.med.running) { medAudio = new Audio(src(a.url)); medAudio.loop = true; medAudio.volume = 0.5; medAudio.play().catch(() => { }); } };
     window.v8MedVoice = function (id) { v8.med.voice = id; if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; } };
@@ -666,7 +689,8 @@
         if (!onLive || !currentSession || currentSession.viewAs) return;
         const s = v8.screen || v8.tool, a = curAct(s);
         if (a && (a.status === 'open' || !v8.res[a.id]) && now - lastRes > 4000) { lastRes = now; fetchRes(a); }
-        if ((s === 'checkin' || s === 'checkout' || s === 'summary') && now - lastLive > 8000 && window.v7lcFetch && document.visibilityState === 'hidden') { lastLive = now; v7lcFetch(); }
+        // 18b11: จอนำเสนอเปิดอยู่ → ดึงจำนวนเช็กอินทุก 5 วินาที แม้แท็บควบคุมถูกบัง (Chrome หน่วงตัวจับเวลาของแท็บที่ถูกบังได้ถึง 1 นาที)
+        if ((s === 'checkin' || s === 'checkout' || s === 'summary') && now - lastLive > 5000 && window.v7lcFetch) { lastLive = now; v7lcFetch(); }
     };
     function ensureTick() { if (!tickTimer) tickTimer = setInterval(() => { if (!(lc() && lc().win && !lc().win.closed)) v8Tick(); }, 1000); }
 

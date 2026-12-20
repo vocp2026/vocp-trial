@@ -294,3 +294,7 @@ body.pr-book-open { overflow: hidden; }
     .pr-short > * { flex: none; }
     .pr-desk { min-height: 300px; }
 }
+/* 18b11: เลือกบทสวดได้ในแถบควบคุมของโหมดเต็มจอ/นำสวดมนต์ */
+.pr-fsonly { display: none; }
+.pr-full .pr-fsonly { display: inline-block; max-width: 15rem; }
+.pr-full .pr-pg input { width: 3.6rem; font-size: 1em; }

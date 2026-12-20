@@ -657,6 +657,7 @@ function prReadHtml() {
                 <button type="button" class="pr-btn pr-bs" id="pr-fit" onclick="prP().wide=!prP().wide;prP().zoom=1;prSave();prSize()" title="เต็มความกว้าง / พอดีหน้า">↔<span class="pr-bt-txt"> ${p.wide ? 'พอดีหน้า' : 'เต็มความกว้าง'}</span></button>
                 <button type="button" class="pr-btn pr-bs" id="pr-full" onclick="prBookFull(false)" title="เต็มจอ">⛶<span class="pr-bt-txt"> เต็มจอ</span></button>
                 <button type="button" class="pr-btn pr-bs pr-leadbtn" onclick="prBookFull(true)" title="โหมดนำสวดมนต์ (สำหรับแชร์หน้าจอใน Zoom)">🎙️<span class="pr-bt-txt"> โหมดนำสวดมนต์</span></button>
+                ${(b.shortcuts || []).length || (b.chapters || []).length ? `<select class="pr-sel pr-fsonly" aria-label="เลือกบทสวด" onchange="if(this.value)prGo(+this.value);this.value='';this.blur();var d=document.getElementById('pr-desk');if(d)d.focus({preventScroll:true})"><option value="">📖 เลือกบทสวด…</option>${(b.shortcuts || []).concat((b.chapters || []).filter(c => !(b.shortcuts || []).some(s => s.page === c.page && s.label === c.label))).map(s => `<option value="${s.page}">${esc(s.label)} (หน้า ${s.page})</option>`).join('')}</select>` : ''}
                 <button type="button" class="pr-btn pr-bs pr-exitbtn" onclick="prBookExit()">✕ ออก</button>
             </div>
         </div>
@@ -753,7 +754,10 @@ window.prBookExit = function (fromFs) {
 function prBookWake() {
     const wrap = document.getElementById('pr-bookwrap'); if (!wrap || !wrap.classList.contains('pr-full')) return;
     wrap.classList.remove('pr-idle'); clearTimeout(prBookIdle);
-    prBookIdle = setTimeout(() => wrap.classList.add('pr-idle'), wrap.classList.contains('pr-lead') ? 2200 : 3500);
+    // 18b11: ไม่ซ่อนแถบควบคุมขณะกำลังเลือกบทหรือพิมพ์เลขหน้า
+    const t = wrap.classList.contains('pr-lead') ? 2200 : 3500;
+    const idle = () => { if (wrap.querySelector('.pr-btool select:focus, .pr-btool input:focus')) { prBookIdle = setTimeout(idle, 1500); return; } wrap.classList.add('pr-idle'); };
+    prBookIdle = setTimeout(idle, t);
 }
 ['mousemove', 'touchstart'].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('#pr-bookwrap')) prBookWake(); }, { passive: true }));
 document.addEventListener('fullscreenchange', () => {

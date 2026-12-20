@@ -134,3 +134,9 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .zm-entry div { display: grid; gap: .15rem; min-width: 0; flex: 1 1 16rem; } .zm-entry b { font-size: .95rem; color: #1F5A3A; } .zm-entry span { color: #4D6455; }
 .zm-entry-btn { padding: .6rem 1rem; border-radius: .8rem; background: #1F5A3A; color: #fff; font-weight: 700; }
 .zm-entry-btn:hover { background: #17482E; } .zm-entry-btn:focus-visible { outline: 3px solid #E8C766; outline-offset: 2px; }
+/* 18b11: Live Classroom — เครื่องมืออยู่บน · ข้อมูลนักศึกษาอยู่ล่าง */
+.lc-roster { display: grid; gap: .6rem; margin-top: .4rem; padding-top: .9rem; border-top: 2px dashed #E6D9A8; min-width: 0; }
+.lc-rosterh { font-size: 1rem; font-weight: 700; color: #1F5A3A; margin: 0; }
+.v8-ckn { margin: .4rem 0; padding: .55rem .8rem; border-radius: .8rem; background: #F3F8F4; border: 1px solid #D5E7DA; font-size: .95rem; }
+.v8-ckn b { font-size: 1.15rem; color: #1F5A3A; } .v8-ckn small { color: #6B7A72; }
+.v8-pg input { width: 4.2rem; padding: .25rem .4rem; border: 1px solid #D9CFA8; border-radius: .5rem; text-align: center; }
