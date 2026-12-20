@@ -1328,4 +1328,6 @@ window.prBellSynth = prBellSynth; window.prAudioCtx = prAudioCtx; window.prBellS
 window.prState = () => ({ phase: pm.phase, remaining: pm.remaining, total: pm.total, result: pm.result, msg: pm.msg, paused: pm.paused });
 window.prDefaults = () => clone(PR_DEFAULT);
 window.prCfgNow = prCfg;
+// 18b12 fix: ให้ Live Classroom (v18b8.js) ใช้ตัวโหลดเสียง Drive เดียวกับห้องสวดมนต์ — เดิมไม่ได้ส่งออก จึงเล่นเสียงนำปฏิบัติจาก Drive ไม่ได้
+window.prMediaLoad = prMediaLoad; window.prIsYouTube = prIsYouTube; window.prAudioSrc = prAudioSrc;
 })();
