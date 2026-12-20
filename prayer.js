@@ -11,7 +11,7 @@
 /* ───────── ค่าเริ่มต้น (ใช้เมื่อ Admin ยังไม่เคยบันทึกค่าตั้ง) ───────── */
 const PR_DEFAULT = {
     books: [{
-        id: 'BK-VIPASSANA', title: 'คู่มือสวดมนต์แปล และการเจริญวิปัสสนากรรมฐาน', kind: 'pages', base: 'prayer/book/', ext: 'png', count: 144,
+        id: 'BK-VIPASSANA', title: 'คู่มือสวดมนต์แปล และการเจริญวิปัสสนากรรมฐาน', kind: 'pages', base: 'prayer/book/', ext: 'png', count: 144, hiBase: 'prayer/book-hi/', hiExt: 'png', hiW: 1600, loW: 976,
         source: 'สถาบันวิปัสสนาธุระ มหาวิทยาลัยมหาจุฬาลงกรณราชวิทยาลัย', published: true, isDefault: true,
         url: 'https://vipassana.mcu.ac.th/wp-content/uploads/2021/05/%E0%B8%84%E0%B8%B9%E0%B9%88%E0%B8%A1%E0%B8%B7%E0%B8%AD%E0%B8%AA%E0%B8%A7%E0%B8%94%E0%B8%A1%E0%B8%95%E0%B9%8C%E0%B9%81%E0%B8%9B%E0%B8%A5%E0%B8%AA%E0%B8%A0%E0%B8%B2%E0%B8%9A%E0%B8%B1%E0%B8%99%E0%B8%A7%E0%B8%B4%E0%B8%9B%E0%B8%B1%E0%B8%AA%E0%B8%AA%E0%B8%99%E0%B8%B2%E0%B8%98%E0%B8%B8%E0%B8%A3%E0%B8%B0-2.pdf',
         shortcuts: [{ label: 'ทำวัตรเช้า', page: 7 }, { label: 'ทำวัตรเย็น', page: 28 }, { label: 'กรวดน้ำเย็น', page: 40 }, { label: 'แผ่เมตตา', page: 41 }, { label: 'มหาสติปัฏฐาน 4', page: 43 }],
@@ -65,6 +65,8 @@ function prCfg() {
     c.settings = Object.assign({}, PR_DEFAULT.settings, c.settings || {});
     if (!c.settings.durations || !c.settings.durations.length) c.settings.durations = PR_DEFAULT.settings.durations.slice();
     if (!c.settings.headLines || !c.settings.headLines.length) c.settings.headLines = PR_DEFAULT.settings.headLines.slice();
+    // หนังสือเดิมที่บันทึกไว้ในฐานข้อมูลก่อนมีภาพความละเอียดสูง: เติมค่าจากค่าตั้งต้น (ไฟล์ชุดเดียวกัน)
+    (c.books || []).forEach(b => { const d = PR_DEFAULT.books.find(x => x.id === b.id && x.base === b.base); if (d && !b.hiBase) Object.assign(b, { hiBase: d.hiBase, hiExt: d.hiExt, hiW: d.hiW, loW: d.loW }); });
     PR_LISTS.forEach(k => { c[k] = (c[k] || []).filter(x => x.published); });
     return c;
 }
@@ -672,7 +674,6 @@ function prPaint(dir) {
     const n = prPage(b), sp = prSpread(b, n);
     box.className = 'pr-spread' + (sp.length === 2 ? ' two' : '') + (prIsDouble() && sp.length === 1 ? (n === 1 ? ' cover' : ' last') : '');
     box.innerHTML = sp.map(k => `<img class="pr-pimg" alt="หน้าที่ ${k}" src="${esc(prPageSrc(b, k))}" draggable="false" decoding="async"${prHiSrc(b, k) ? ` data-hi="${esc(prHiSrc(b, k))}"` : ''}>`).join('');
-    box.querySelectorAll('img[data-hi]').forEach(img => { const hi = new Image(); hi.onload = () => { img.src = hi.src; }; hi.src = img.dataset.hi; });
     const num = document.getElementById('pr-num'); if (num) num.value = sp[0];
     const r = document.getElementById('pr-pgr'); if (r) r.textContent = sp.length === 2 ? '–' + sp[1] : '';
     const pv = document.getElementById('pr-prev'), nx = document.getElementById('pr-next');
@@ -707,6 +708,12 @@ window.prZoomSet = function (z, keep) {
     if (desk && p.zoom !== old) { desk.scrollLeft = rx * desk.scrollWidth - desk.clientWidth / 2; desk.scrollTop = ry * desk.scrollHeight - (ry ? desk.clientHeight / 2 : 0); }
 };
 window.prZoom = function (d) { prZoomSet(prZoomV() + d); };
+/** ใช้ภาพความละเอียดสูงเฉพาะเมื่อหน้าแสดงใหญ่กว่าภาพปกติ (ซูม เต็มจอ จอความละเอียดสูง) · ประหยัดเน็ตบนมือถือ */
+function prUpHi(imgs, w) {
+    const b = prBook(); if (!b || !b.hiBase) return;
+    if (w * (window.devicePixelRatio || 1) <= (b.loW || 976) * 1.1) return;
+    imgs.forEach(img => { const hi = img.dataset.hi; if (!hi || img.dataset.up) return; img.dataset.up = '1'; const t = new Image(); t.onload = () => { if (img.isConnected) img.src = hi; }; t.src = hi; });
+}
 window.prSize = function () {
     const desk = document.getElementById('pr-desk'), box = document.getElementById('pr-spread'); if (!desk || !box) return;
     const imgs = box.querySelectorAll('img'); if (!imgs.length) return;
@@ -718,6 +725,7 @@ window.prSize = function () {
     const fitW = per === 1 && desk.clientWidth < 600 && !full ? desk.clientWidth - 10 : Math.min((desk.clientWidth - 10) / per, (h - 8) * 0.7068);
     const w = (p.wide ? (desk.clientWidth - 10) / per : fitW) * z;
     imgs.forEach(img => { img.style.width = Math.floor(w) + 'px'; });
+    prUpHi(imgs, w);
     desk.classList.toggle('zoomed', z > 1 || !!p.wide);
     const zl = document.getElementById('pr-zl'); if (zl) zl.textContent = Math.round(z * 100) + '%';
     const fit = document.querySelector('#pr-fit .pr-bt-txt'); if (fit) fit.textContent = ' ' + (p.wide ? 'พอดีหน้า' : 'เต็มความกว้าง');
