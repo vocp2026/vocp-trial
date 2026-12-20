@@ -6,5 +6,5 @@ document.addEventListener('DOMContentLoaded', function () {
   b.textContent = '🧪 ระบบทดลองใช้ · ข้อมูลจำลอง';
   b.setAttribute('role', 'note');
   b.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:2147483000;pointer-events:none;background:#987536;color:#fff;font:600 12px/1.2 sans-serif;padding:6px 10px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.2);opacity:.92';
-  document.body.appendChild(b);
+  b.id = 'vocp-trial-badge'; document.body.insertBefore(b, document.body.firstChild); // 18b8: แถบบางด้านบน ไม่ลอยทับเนื้อหา
 });

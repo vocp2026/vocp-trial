@@ -58,7 +58,7 @@
     const isAdminRole = () => currentSession && currentSession.role === 'admin' && !currentSession.viewAs;
     window.v7NavItems = function (role, navItems) {
         if (!currentSession || currentSession.viewAs) return;
-        if (role === 'admin' || role === 'teacher') {
+        if (role === 'admin' || role === 'teacher' || role === 'ta') { // 18b8: เพิ่ม TA
             const i = navItems.findIndex(x => x.id === (role === 'teacher' ? 'teaching' : 'overview'));
             navItems.splice(i >= 0 ? i + 1 : 1, 0, { id: 'live_class', label: 'ห้องเรียนสด' });
         }
@@ -68,7 +68,7 @@
     };
     window.v7TabRender = function (tab) {
         if (!currentSession || currentSession.viewAs) return null;
-        if (tab === 'live_class' && ['admin', 'teacher'].includes(currentSession.role)) return v7LiveRender;
+        if (tab === 'live_class' && ['admin', 'teacher', 'ta'].includes(currentSession.role)) return v7LiveRender;
         if (tab === 'view_switch' && currentSession.role === 'admin') return v7SwitchRender;
         if (tab === 'fj_admin' && appData.fjBadge && appData.fjBadge.isCoordinator) return v7FjAdminRender;
         return null;
@@ -84,7 +84,7 @@
     window.v7lc = lc;
     function lcSessions() {
         const all = (appData.sessions || []).slice().sort((a, b) => String(a.date + (a.startTime || '')).localeCompare(String(b.date + (b.startTime || ''))));
-        return currentSession.role === 'admin' ? all : all.filter(s => typeof canManageSession === 'function' && canManageSession(s));
+        return all; // 18b8: Admin อาจารย์ และ TA เลือกได้ทุกคาบ
     }
     function lcPickDefault(list) {
         const t = getTodayISO();
@@ -183,7 +183,7 @@
     }
     function v7LiveRender() {
         const list = lcSessions();
-        if (!list.length) return '<div class="lc-empty">ยังไม่มีคาบเรียนของรายวิชาที่ท่านรับผิดชอบ</div>';
+        if (!list.length) return '<div class="lc-empty">ยังไม่มีคาบเรียน</div>';
         if (!lc.sesId || !list.some(s => s.id === lc.sesId)) { lc.sesId = lcPickDefault(list); lc.data = null; }
         if (!lc.data && !lc.busy) setTimeout(lcFetch, 0);
         lcEnsureTimer();
