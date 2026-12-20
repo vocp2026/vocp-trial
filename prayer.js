@@ -443,8 +443,9 @@ window.prStart = function () {
     if (pm.phase !== 'idle' && pm.phase !== 'done') return;
     prUnlock();
     if (prP().checkBefore === false) return prStartGo(null);
+    // 18b11: กล่องเช็กใจใช้คลาส pr-chkdlg (เดิม pr-chk ชนกับป้ายติ๊กในหน้าจัดการ จนบังทั้งหน้าจอ)
     let el = document.getElementById('pr-chk');
-    if (!el) { el = document.createElement('div'); el.id = 'pr-chk'; el.className = 'pr-room pr-chk'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pr-chk-h'); document.body.appendChild(el); }
+    if (!el) { el = document.createElement('div'); el.id = 'pr-chk'; el.className = 'pr-room pr-chkdlg'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pr-chk-h'); document.body.appendChild(el); }
     const b = pm.before || {};
     el.innerHTML = `<div class="pr-chk-in">
         <h2 class="pr-h" id="pr-chk-h">ก่อนภาวนา...กายและใจเป็นอย่างไร</h2>
