@@ -156,3 +156,133 @@ body.pr-focus-open { overflow: hidden; }
     .pr-dash-b { padding: 0 1rem 1rem; }
 }
 @media (prefers-reduced-motion: reduce) { .pr-cue, .pr-ring, .pr-sw-ui, .pr-sw-ui::before { transition: none; } }
+
+/* ═════════ 18b9 · ปรับปรุงห้องสวดมนต์และภาวนา (20.12.69) ═════════ */
+/* ส่วนหัวเล็กลง ~45% */
+.pr-head { padding: .3rem .8rem; border-radius: .9rem; gap: .4rem; }
+.pr-title { font-size: .85em; }
+.pr-tabs { gap: .35rem; }
+.pr-tabs button { min-height: 36px; padding: .1rem .9rem; border-radius: .7rem; font-size: .85em; }
+.pr-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pr-bs { min-height: 34px; padding: .1rem .6rem; border-radius: .6rem; font-size: .78em; }
+.pr-bs.on { background: var(--pr-yellow); border-color: var(--pr-gold); color: #45330c; }
+.pr-seg { display: inline-flex; gap: 2px; }
+.pr-seg .pr-bs { border-radius: 0; } .pr-seg .pr-bs:first-child { border-radius: .6rem 0 0 .6rem; } .pr-seg .pr-bs:last-child { border-radius: 0 .6rem .6rem 0; }
+.pr-sep { width: 1px; height: 22px; background: #e2d7b9; margin: 0 .15rem; }
+@media (pointer: coarse) { .pr-bs { min-height: 40px; } .pr-tabs button { min-height: 40px; } }
+
+/* ── หนังสือสวดมนต์ ── */
+.pr-book-wrap { margin-top: .4rem; }
+.pr-btool { display: flex; flex-direction: column; gap: .3rem; }
+.pr-short { margin: 0; gap: .3rem; }
+.pr-chip { min-height: 32px; padding: .05rem .7rem; font-size: .76em; }
+.pr-chip small { font-size: .8em; }
+.pr-sel-s { width: auto; min-height: 32px; padding: .05rem .5rem; font-size: .76em; border-radius: .6rem; }
+.pr-bar { margin: 0; gap: .3rem; font-size: 1em; }
+.pr-pg { font-size: .8em; display: inline-flex; align-items: center; gap: .2rem; }
+.pr-pg input { width: 3.6em; min-height: 34px; }
+.pr-zl { min-width: 4.2em; }
+.pr-desk { margin-top: .35rem; padding: 4px; border-radius: .8rem; max-height: none; min-height: 360px; touch-action: pan-x pan-y; overscroll-behavior: contain; }
+.pr-desk.zoomed { overflow: auto; }
+.pr-spread { display: flex; justify-content: center; align-items: flex-start; gap: 0; width: max-content; min-width: 100%; margin: 0 auto; }
+.pr-spread img { display: block; max-width: none; background: #fff; user-select: none; -webkit-user-drag: none; box-shadow: 0 4px 14px #27362b30; }
+.pr-spread.two img:first-child { box-shadow: -3px 4px 14px #27362b30, inset -12px 0 18px -12px #0002; }
+.pr-spread.two img:last-child { box-shadow: 3px 4px 14px #27362b30; }
+.pr-spread.cover { justify-content: center; }
+.pr-src { font-size: .72em; margin-top: .3rem; }
+.pr-exitbtn, .pr-leadhint { display: none; }
+/* เต็มจอ / โหมดนำสวดมนต์ — ซ่อนเมนูและสิ่งรบกวน */
+body.pr-book-open { overflow: hidden; }
+.pr-full { position: fixed; inset: 0; z-index: 9995; margin: 0; background: #2f3a33; display: flex; flex-direction: column; }
+.pr-full .pr-desk { flex: 1; margin: 0; border-radius: 0; min-height: 0; max-height: 100vh; background: #2f3a33; display: flex; align-items: center; overflow: auto; }
+.pr-full .pr-spread { align-items: center; }
+.pr-full .pr-src, .pr-full .pr-short, .pr-full .pr-leadbtn, .pr-full #pr-full { display: none; }
+.pr-full .pr-exitbtn { display: inline-flex; }
+.pr-full .pr-btool { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 2; background: #fffaf0f0; border-radius: 1rem; padding: .3rem .5rem; box-shadow: 0 6px 22px #0006; transition: opacity .5s; max-width: calc(100% - 16px); }
+.pr-full.pr-idle .pr-btool { opacity: 0; pointer-events: none; }
+.pr-full.pr-idle { cursor: none; }
+.pr-lead, .pr-lead .pr-desk { background: #1f2622; }
+.pr-lead .pr-spread img { box-shadow: 0 0 0 1px #0004; }
+.pr-lead .pr-seg, .pr-lead .pr-sep { display: none; }
+.pr-lead .pr-leadhint { display: block; position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: #000a; color: #fff; padding: .3rem 1rem; border-radius: 1rem; font-size: .8em; opacity: 0; transition: opacity .6s; pointer-events: none; }
+.pr-lead .pr-leadhint.on { opacity: 1; }
+
+/* ── หน้าภาวนา: Desktop 2 คอลัมน์ (65/35) · มือถือแนวตั้ง ── */
+.pr-med2 { margin-top: .45rem; }
+.pr-mgrid { display: grid; grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); gap: .8rem; align-items: start; }
+.pr-mleft { position: sticky; top: .5rem; }
+.pr-mscene { position: relative; border-radius: 1.2rem; overflow: hidden; height: min(72vh, 620px); min-height: 380px; background-color: #e9eee4; box-shadow: 0 8px 24px #24584a1c; }
+.pr-mscene .pr-stage { position: absolute; left: 0; right: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 1rem; }
+.pr-stage.pos-center { top: 50%; transform: translateY(-50%); }
+.pr-stage.pos-top { top: 0; }
+.pr-stage.pos-bottom { bottom: 0; }
+.pr-mscene .pr-cue { color: #fff; text-shadow: 0 1px 3px #0009, 0 0 14px #0006; font-size: 1.25em; }
+.pr-scene-btn { position: absolute; right: .6rem; bottom: .6rem; min-height: 34px; padding: .1rem .8rem; border-radius: 2rem; border: 0; background: #fffaf0d9; color: var(--pr-ink); font-weight: 700; font-size: .78em; cursor: pointer; }
+.pr-tag { font-size: .78em; margin: .35rem .2rem 0; text-align: center; }
+.pr-brand1 { color: inherit; } .pr-brand1 strong { color: #7a4f0c; letter-spacing: .1em; }
+.pr-mright { display: flex; flex-direction: column; gap: .55rem; text-align: left; font-size: .9em; }
+.pr-mright .pr-card { margin: 0; padding: .7rem .9rem; }
+.pr-ctl-top { margin: 0; justify-content: stretch; }
+.pr-ctl-top .pr-btn { flex: 1 1 auto; }
+.pr-go { font-size: 1.1em; min-height: 54px; box-shadow: 0 6px 16px #24584a40; }
+.pr-mright .pr-durs { justify-content: flex-start; margin: .3rem 0 .2rem; gap: .3rem; }
+.pr-mright .pr-dur { min-height: 38px; min-width: 2.8em; padding: .1rem .5rem; }
+.pr-mright .pr-custom input { min-height: 38px; width: 3.8em; }
+.pr-fold summary { cursor: pointer; font-weight: 700; list-style: none; min-height: 34px; display: flex; align-items: center; }
+.pr-fold summary::after { content: '▾'; margin-left: auto; color: #8a7a4f; } .pr-fold:not([open]) summary::after { content: '▸'; }
+.pr-mright .pr-sw { min-height: 40px; font-size: .95em; }
+.pr-vrow { gap: .5rem; margin: .3rem 0; }
+.pr-vstat { font-size: .82em; color: #5b6f66; } .pr-vstat.ok { color: #2a6a3e; font-weight: 700; } .pr-vstat.err { color: #9b2c22; font-weight: 700; }
+#pr-msg-voice, #pr-msg-ambient { color: #9b2c22; font-weight: 600; }
+/* ประเภทการปฏิบัติ / เช็กใจ: ปุ่มเลือกได้หลายรายการ */
+.pr-acts, .pr-states { display: flex; flex-wrap: wrap; gap: .35rem; margin: .3rem 0 .45rem; }
+.pr-st { position: relative; cursor: pointer; }
+.pr-st input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pr-st span { display: inline-flex; align-items: center; min-height: 38px; padding: .1rem .8rem; border-radius: 2rem; border: 1px solid #d8cfb3; background: #fffdf6; font-weight: 600; font-size: .92em; }
+.pr-st input:checked + span { background: var(--pr-green); border-color: var(--pr-green); color: #fff; }
+.pr-st input:checked + span::before { content: '✓ '; }
+.pr-st input:focus-visible + span { outline: 3px solid var(--pr-gold); outline-offset: 2px; }
+.pr-st input:disabled + span { opacity: .55; cursor: default; }
+.pr-st-other { margin-bottom: .4rem; }
+/* นาฬิกา: พื้นขาวโปร่งแสง ~25% · ขอบทองบาง · ตัวเลขคมชัด · เลือกขนาดได้ */
+.pr-clock { background: rgba(255, 255, 255, .25); box-shadow: 0 0 0 1px rgba(255, 255, 255, .45), 0 8px 24px rgba(40, 30, 10, .18); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.pr-ring-bg { stroke: rgba(255, 255, 255, .55); stroke-width: 3.5; }
+.pr-ring { stroke: #c9973a; stroke-width: 4.5; }
+.pr-time { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 0 10px rgba(0, 0, 0, .35); font-weight: 700; }
+.pr-sub { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); font-weight: 600; }
+.pr-clock.sz-s { width: 150px; height: 150px; } .pr-clock.sz-s .pr-time { font-size: 1.8em; }
+.pr-clock.sz-m { width: 220px; height: 220px; } .pr-clock.sz-m .pr-time { font-size: 2.6em; }
+.pr-clock.sz-l { width: 300px; height: 300px; } .pr-clock.sz-l .pr-time { font-size: 3.5em; }
+.pr-clock.big.sz-s { width: min(40vmin, 240px); height: min(40vmin, 240px); }
+.pr-clock.big.sz-m { width: min(58vmin, 340px); height: min(58vmin, 340px); }
+.pr-clock.big.sz-l { width: min(74vmin, 460px); height: min(74vmin, 460px); } .pr-clock.big.sz-l .pr-time { font-size: 4.4em; }
+.pr-clock.pr-off { visibility: hidden; height: 0 !important; margin: 0; }
+.pr-focus-in { background: none; }
+.pr-focus .pr-cue { color: #fff; text-shadow: 0 1px 3px #0009, 0 0 14px #0006; }
+/* เช็กใจก่อนภาวนา */
+.pr-chk { position: fixed; inset: 0; z-index: 9998; display: flex; align-items: center; justify-content: center; background: #1b2a2480; padding: 1rem; }
+.pr-chk-in { width: min(560px, 100%); max-height: 92vh; overflow: auto; background: var(--pr-cream); border-radius: 1.3rem; padding: 1.1rem 1.2rem; box-shadow: 0 20px 50px #0005; font-size: .92em; }
+.pr-chk-l { display: flex; flex-direction: column; gap: .2rem; margin: .4rem 0; font-size: .95em; }
+.pr-small-sw { font-size: .85em; min-height: 36px; }
+/* หลังภาวนา */
+.pr-after { font-size: .92em; }
+.pr-h3 { font-size: 1.1em; font-weight: 700; margin: 0; }
+.pr-cmp:empty { display: none; }
+.pr-cmp { margin-top: .5rem; padding: .6rem .7rem; background: #f4f7f1; border-radius: .9rem; }
+.pr-cmp-h { font-weight: 700; font-size: .92em; }
+.pr-cmp-g { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .3rem; }
+.pr-cmp-g > div { display: flex; flex-direction: column; background: #fff; border-radius: .7rem; padding: .4rem .6rem; }
+.pr-cmp-g span { font-size: .8em; color: #5b6f66; } .pr-cmp-g small { color: #5b6f66; }
+@media (max-width: 899px) {
+    .pr-mgrid { grid-template-columns: 1fr; gap: .5rem; }
+    .pr-mleft { position: static; }
+    .pr-mscene { height: min(62vh, 460px); min-height: 300px; }
+    .pr-clock.sz-m { width: 190px; height: 190px; } .pr-clock.sz-l { width: 250px; height: 250px; } .pr-clock.sz-l .pr-time { font-size: 3em; }
+    .pr-ctl-top { position: sticky; bottom: .4rem; z-index: 5; background: #fffaf0e6; border-radius: 1.2rem; padding: .3rem; box-shadow: 0 4px 14px #0002; }
+}
+@media (max-width: 520px) {
+    .pr-room { font-size: 17px; }
+    .pr-head { padding: .25rem .5rem; } .pr-title { font-size: .78em; }
+    .pr-bar .pr-seg .pr-bs { padding: .1rem .4rem; }
+    .pr-cmp-g { grid-template-columns: 1fr; }
+}

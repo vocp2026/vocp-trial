@@ -1,4 +1,5 @@
-/* ห้องสวดมนต์และภาวนา VOCP (18b6 · 19/12/2569)
+/* ห้องสวดมนต์และภาวนา VOCP (18b6 · 19/12/2569 · ปรับปรุง 18b9 · 20/12/2569: หนังสือหน้าคู่/ซูม/โหมดนำสวด · หน้าภาวนา 2 คอลัมน์
+ *   · เสียงนำจาก Drive ผ่าน Apps Script · เสียงบรรยากาศวนแบบ Crossfade · เช็กใจก่อน/หลังภาวนา · ประเภทการปฏิบัติ)
  * - ทุกบทบาท: สวดมนต์ (หนังสือแบบพลิกหน้า) และภาวนา (จับเวลา ระฆัง เสียง ภาพบรรยากาศ)
  * - Admin: จัดการหนังสือ เสียง ภาพ ระฆัง ข้อความ และค่าตั้ง (เก็บส่วนกลาง lmsPrayerSave · ไฟล์อยู่ใน Google Drive)
  * - ไม่นับชั่วโมงเอง: หลังภาวนา นักศึกษากด "บันทึกการปฏิบัติธรรม" → เติมแบบฟอร์มส่วนที่ 3 ให้ ตรวจและยืนยันเอง
@@ -77,7 +78,8 @@ function prP() {
     let p = {};
     try { p = JSON.parse(localStorage.getItem(prPrefKey()) || '{}') || {}; } catch (e) { p = {}; }
     prPrefs = Object.assign({ sub: 'read', pages: {}, mins: 0, voiceOn: false, ambientOn: true, bellStart: true, bellEnd: true, msgOn: true,
-        volVoice: 80, volAmbient: 35, volBell: 80, sceneId: '', plain: false, ambientId: '', voiceId: '', pairSound: true, hideTime: false, bookId: '', zoom: 1, wide: false }, p, { __u: prPrefKey() });
+        volVoice: 80, volAmbient: 35, volBell: 80, sceneId: '', plain: false, ambientId: '', voiceId: '', pairSound: true, hideTime: false, bookId: '', zoom: 1, wide: false,
+        spread: 'auto', clockShow: true, clockSize: 'm', clockPos: 'center', checkBefore: true, voiceLen: false, acts: ['sit'], actOther: '' }, p, { __u: prPrefKey() });
     return prPrefs;
 }
 function prSave() { try { const p = Object.assign({}, prP()); delete p.__u; localStorage.setItem(prPrefKey(), JSON.stringify(p)); } catch (e) { } }
@@ -130,53 +132,283 @@ function prBellSynth(t0) {
 function prBellStrike() {
     const cfg = prCfg(), bell = prDef(cfg.bells);
     if (bell && bell.kind !== 'synth' && bell.url) {
-        const a = new Audio(prAudioSrc(bell.url)); a.volume = prP().volBell / 100;
+        const m = prMediaState(bell.url), src = m && m.st === 'ready' ? m.src : (prDriveId(bell.url) ? '' : bell.url);
+        if (!src) { if (!m) prMediaLoad(bell.url).catch(() => { }); const ctx = prAudioCtx(); if (ctx) prBellSynth(ctx.currentTime + 0.02); return; }
+        const a = new Audio(src); a.volume = prP().volBell / 100;
         a.play().catch(() => { const ctx = prAudioCtx(); if (ctx) prBellSynth(ctx.currentTime + 0.02); });
         return;
     }
     const ctx = prAudioCtx(); if (ctx) prBellSynth(ctx.currentTime + 0.02);
 }
 
-/* ═════════════════════════ เสียงนำปฏิบัติ / เสียงบรรยากาศ ═════════════════════════ */
-const prA = { voice: null, ambient: null, fade: {} };
-function prEl(kind) {
-    if (!prA[kind]) { const a = new Audio(); a.preload = 'none'; a.loop = kind === 'ambient'; prA[kind] = a; a.addEventListener('error', () => prMsgLine(kind, 'เล่นเสียงไม่ได้ โปรดตรวจไฟล์หรือลิงก์')); }
-    return prA[kind];
+/* ═════════════════════════ เสียงนำปฏิบัติ / เสียงบรรยากาศ (18b9) ═════════════════════════
+ * สาเหตุที่ "เลือกเสียงนำแล้วไม่ได้ยิน" (ตรวจ 20.12.69): Google Drive ตอบ 403 (หน้า HTML) เมื่อเบราว์เซอร์ขอไฟล์แบบ audio
+ * จากเว็บไซต์อื่น แม้แชร์แบบทุกคนที่มีลิงก์ → <audio> ได้ error code 4 · เสียงบรรยากาศเล่นได้เพราะเป็นไฟล์ในเว็บไซต์เอง
+ * แก้: ไฟล์จาก Drive ขอผ่าน Apps Script (lmsPrayerMedia) → เล่นจาก Blob ในเครื่อง · เก็บใน Cache Storage ครั้งต่อไปไม่ต้องโหลดซ้ำ
+ * - ความดังผ่าน GainNode (iPhone ปรับ volume ของ <audio> ไม่ได้) · ปลดล็อกเสียงตอนผู้ใช้กดปุ่ม (นโยบาย Autoplay)
+ * - เสียงบรรยากาศ: ตัวเล่น 2 ตัวสลับกัน + Crossfade แบบ equal-power ~4 วินาที → ไม่มีช่วงเงียบหรือกระตุก · พักแล้วเล่นต่อจากตำแหน่งเดิม */
+const PR_MEDIA_CACHE = 'vocp-prayer-media-v1';
+const prMedia = {}; // key → { st:'loading'|'ready'|'error', src, pct, err, dur, p }
+function prMediaKey(u) { return prDriveId(u) || String(u || ''); }
+function prMediaState(u) { return u ? prMedia[prMediaKey(u)] || null : null; }
+function prB64Bytes(s) { const bin = atob(s), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+function prMediaLoad(u, onProg) {
+    const k = prMediaKey(u); if (!k) return Promise.reject(new Error('ยังไม่ได้เลือกไฟล์เสียง'));
+    const old = prMedia[k];
+    if (old && old.st !== 'error') return old.p;
+    const rec = prMedia[k] = { st: 'loading', pct: 0, src: '', err: '', dur: 0 };
+    rec.p = (async () => {
+        const id = prDriveId(u);
+        if (!id) { rec.src = u; }
+        else {
+            const ck = 'https://vocp-media.invalid/prayer/' + id;
+            let blob = null;
+            try { const c = await caches.open(PR_MEDIA_CACHE); const r = await c.match(ck); if (r) blob = await r.blob(); } catch (e) { /* ไม่มี Cache Storage */ }
+            if (!blob) {
+                if (typeof lmsCall !== 'function') throw new Error('ยังไม่ได้เชื่อมต่อเซิร์ฟเวอร์');
+                const chunks = []; let parts = 1, mime = 'audio/mpeg';
+                for (let i = 0; i < parts; i++) {
+                    const r = await lmsCall('lmsPrayerMedia', { fileId: id, part: i });
+                    if (!r || !r.ok) throw new Error((r && r.error) || 'โหลดไฟล์เสียงไม่ได้');
+                    parts = Math.max(1, Number(r.parts) || 1); mime = r.mimeType || mime;
+                    chunks.push(prB64Bytes(r.data || ''));
+                    rec.pct = Math.round((i + 1) / parts * 100); if (onProg) onProg(rec);
+                }
+                blob = new Blob(chunks, { type: mime });
+                try { const c = await caches.open(PR_MEDIA_CACHE); await c.put(ck, new Response(blob, { headers: { 'Content-Type': mime } })); } catch (e) { /* เก็บแคชไม่ได้ก็เล่นต่อ */ }
+            }
+            rec.src = URL.createObjectURL(blob);
+        }
+        rec.dur = await prProbeDur(rec.src);
+        rec.st = 'ready'; rec.pct = 100; if (onProg) onProg(rec);
+        return rec.src;
+    })().catch(e => { rec.st = 'error'; rec.err = (e && e.message) || 'โหลดไฟล์เสียงไม่ได้'; if (onProg) onProg(rec); throw e; });
+    if (onProg) onProg(rec);
+    return rec.p;
 }
+/** อ่านความยาวเสียง (และตรวจว่าเบราว์เซอร์เปิดไฟล์ได้จริง) */
+function prProbeDur(src) {
+    return new Promise((res, rej) => {
+        const a = new Audio(); a.preload = 'metadata'; a.muted = true;
+        const t = setTimeout(() => res(0), 15000);
+        a.onloadedmetadata = () => { clearTimeout(t); res(isFinite(a.duration) ? a.duration : 0); };
+        a.onerror = () => { clearTimeout(t); rej(new Error('ไฟล์เสียงเปิดไม่ได้ (ไฟล์เสียหายหรือเบราว์เซอร์ไม่รองรับรูปแบบนี้)')); };
+        a.src = src;
+    });
+}
+/* ── ช่องเสียง: <audio> → Gain ของตัวเอง → Gain หลักของประเภท (voice/ambient) → ลำโพง ── */
+const prMaster = {};
+function prGraphOk(src) { return /^(blob:|data:)/.test(src) || !/^https?:/i.test(src) || src.indexOf(location.origin + '/') === 0; }
+function prOut(kind) {
+    const ctx = prAudioCtx(); if (!ctx) return null;
+    if (!prMaster[kind]) { const g = ctx.createGain(); g.gain.value = 0; g.connect(ctx.destination); prMaster[kind] = g; }
+    return prMaster[kind];
+}
+function prNewEl(src, kind) {
+    const a = new Audio(); a.preload = 'auto'; a.src = src; a._g = null;
+    const ctx = prGraphOk(src) ? prAudioCtx() : null;
+    if (ctx) { try { const n = ctx.createMediaElementSource(a), g = ctx.createGain(); g.gain.value = kind === 'ambient' ? 0 : 1; n.connect(g).connect(prOut(kind)); a._g = g; } catch (e) { a._g = null; } }
+    if (!a._g) a.volume = 0;
+    return a;
+}
+function prRamp(param, to, sec) { const t = prCtx.currentTime; param.cancelScheduledValues(t); param.setValueAtTime(param.value, t); param.linearRampToValueAtTime(to, t + Math.max(.02, sec)); }
+/** ความดังรวมของประเภทเสียง: ผ่าน Gain หลัก (หรือ volume ของ element เมื่อเป็นไฟล์จากเว็บอื่น) */
+function prLevel(kind, els, to, sec, after) {
+    const wired = els.filter(a => a && a._g), plain = els.filter(a => a && !a._g);
+    if (wired.length && prMaster[kind] && prCtx) prRamp(prMaster[kind].gain, to, sec);
+    plain.forEach(a => prFadeEl(a, kind === 'ambient' && a !== prAm.els[prAm.cur] ? 0 : to, sec * 1000));
+    clearTimeout(prLevel['t' + kind]);
+    if (after) prLevel['t' + kind] = setTimeout(after, sec * 1000 + 60);
+}
+function prFadeEl(a, to, ms) {
+    clearInterval(a._fade); const from = a.volume, t0 = Date.now();
+    a._fade = setInterval(() => { const k = Math.min(1, (Date.now() - t0) / Math.max(1, ms)); a.volume = Math.max(0, Math.min(1, from + (to - from) * k)); if (k >= 1) clearInterval(a._fade); }, 50);
+}
+function prTargetVol(kind) { return (kind === 'voice' ? prP().volVoice : prP().volAmbient) / 100; }
 function prMsgLine(kind, t) { const el = document.getElementById('pr-msg-' + kind); if (el) el.textContent = t || ''; }
 function prItem(kind) {
     const cfg = prCfg(), p = prP(), list = kind === 'voice' ? cfg.voices : cfg.ambients;
     const id = kind === 'voice' ? p.voiceId : p.ambientId;
     return list.find(x => x.id === id) || prDef(list);
 }
-function prTargetVol(kind) { return (kind === 'voice' ? prP().volVoice : prP().volAmbient) / 100; }
-function prFade(kind, to, ms, after) {
-    const a = prEl(kind); clearInterval(prA.fade[kind]);
-    const from = a.volume, t0 = Date.now();
-    prA.fade[kind] = setInterval(() => {
-        const k = Math.min(1, (Date.now() - t0) / ms);
-        a.volume = Math.max(0, Math.min(1, from + (to - from) * k));
-        if (k >= 1) { clearInterval(prA.fade[kind]); if (after) after(); }
-    }, 60);
+/* ── ปลดล็อกเสียงตอนผู้ใช้กดปุ่ม (iPhone/Safari ต้องเริ่มเล่นในจังหวะที่ผู้ใช้แตะ) ── */
+let prSilentUrl = '';
+function prSilent() {
+    if (prSilentUrl) return prSilentUrl;
+    const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, s) => [...s].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+    return (prSilentUrl = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
 }
-function prPlay(kind) {
-    const on = kind === 'voice' ? prP().voiceOn : prP().ambientOn, it = prItem(kind);
-    if (!on || !it || !it.url || prIsYouTube(it.url)) return;
-    const a = prEl(kind), src = prAudioSrc(it.url);
-    if (a.dataset.src !== src) { a.src = src; a.dataset.src = src; }
-    a.volume = 0;
-    a.play().then(() => prFade(kind, prTargetVol(kind), kind === 'ambient' ? 3500 : 800)).catch(e => { if (e && e.name !== 'AbortError') prMsgLine(kind, 'เล่นเสียงไม่ได้ โปรดตรวจไฟล์หรือลิงก์'); });
+function prUnlockEl(a) {
+    if (!a || a._unlocked) return; a._unlocked = true;
+    if (a.paused) { const p = a.play(); if (p) p.then(() => { if (!a._want) a.pause(); }).catch(() => { a._unlocked = false; }); }
 }
-function prStop(kind, reset, ms) {
-    const a = prA[kind]; if (!a) return;
-    prFade(kind, 0, ms == null ? (kind === 'ambient' ? 3500 : 600) : ms, () => { a.pause(); if (reset) try { a.currentTime = 0; } catch (e) { } });
+function prUnlock() {
+    prAudioCtx();
+    const vs = prVoiceSrcNow(); prUnlockEl(prVoiceEl(vs || prSilent()));
+    const as = prAmbSrcNow(); if (as) prAmbEls(as).forEach(prUnlockEl);
 }
+
+/* ── เสียงนำปฏิบัติ ── */
+const prV = { el: null, src: '', preview: false };
+function prVoiceSrcNow() { const it = prItem('voice'); const m = it && prMediaState(it.url); return m && m.st === 'ready' ? m.src : ''; }
+function prVoiceEl(src) {
+    if (prV.el && (prV.src === src || (!src && prV.el))) return prV.el;
+    // ใช้ element เดิมต่อ (ปลดล็อกแล้ว) เมื่อเปลี่ยนไฟล์ที่เล่นผ่าน Web Audio ได้
+    if (prV.el && prV.el._g && prGraphOk(src)) { prV.el.pause(); prV.el.src = src; prV.src = src; return prV.el; }
+    if (prV.el) try { prV.el.pause(); } catch (e) { }
+    const a = prNewEl(src, 'voice');
+    a.addEventListener('ended', () => { if (a._isPreview) { prV.preview = false; prVoiceStat(); } });
+    a.addEventListener('error', () => { if (a.src && a.src !== prSilentUrl && a._want) prVoiceErr('เล่นไฟล์เสียงนำไม่ได้ (ไฟล์เสียหายหรือรูปแบบไม่รองรับ)'); });
+    prV.el = a; prV.src = src; return a;
+}
+function prVoiceErr(msg) {
+    prV.preview = false; prVoiceStat();
+    const t = '⚠️ ' + msg;
+    prMsgLine('voice', t);
+    if (prVoiceErr.last !== msg || Date.now() - (prVoiceErr.at || 0) > 8000) { prVoiceErr.last = msg; prVoiceErr.at = Date.now(); if (typeof showToast === 'function') showToast('เสียงนำปฏิบัติ: ' + msg, 'error'); }
+}
+function prMmss(sec) { sec = Math.round(sec || 0); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+/** สถานะไฟล์เสียงนำ: กำลังโหลด / พร้อม (ความยาว) / ผิดพลาด + ปุ่มทดลองฟัง */
+function prVoiceStat() {
+    const it = prItem('voice'), m = it && prMediaState(it.url), el = document.getElementById('pr-vstat'), btn = document.getElementById('pr-vprev');
+    if (btn) btn.textContent = prV.preview ? '■ หยุด' : '▶ ทดลองฟัง';
+    if (!el) return;
+    let t = '';
+    if (!it) t = '';
+    else if (prIsYouTube(it.url)) t = 'เสียงจาก YouTube เปิดฟังในแท็บใหม่';
+    else if (!m) t = 'ยังไม่ได้โหลด · กด ▶ ทดลองฟัง เพื่อตรวจเสียง';
+    else if (m.st === 'loading') t = '⏳ กำลังโหลดเสียงนำ… ' + (m.pct ? m.pct + '%' : '');
+    else if (m.st === 'error') t = '⚠️ ' + m.err;
+    else t = '✓ พร้อมเล่น' + (m.dur ? ' · ความยาว ' + prMmss(m.dur) + ' นาที' : '');
+    el.textContent = t; el.className = 'pr-vstat' + (m && m.st === 'error' ? ' err' : m && m.st === 'ready' ? ' ok' : '');
+    const vl = document.getElementById('pr-vlen-info'); if (vl) vl.textContent = m && m.dur ? '(' + prMmss(m.dur) + ' นาที)' : '';
+}
+async function prVoicePlay(fromStart, preview) {
+    const it = prItem('voice'); if (!it || !it.url) return;
+    if (prIsYouTube(it.url)) { if (preview) window.open(it.url, '_blank', 'noopener'); return; }
+    const want = () => preview ? prV.preview : (pm.phase === 'run' && prP().voiceOn);
+    let src;
+    try { src = await prMediaLoad(it.url, prVoiceStat); } catch (e) { return prVoiceErr(e.message || 'โหลดไฟล์เสียงไม่ได้'); }
+    if (!want()) return;
+    const a = prVoiceEl(src); a._want = true; a._isPreview = !!preview;
+    if (fromStart) try { a.currentTime = 0; } catch (e) { }
+    if (a._g && prMaster.voice) prMaster.voice.gain.value = 0;
+    prAudioCtx();
+    a.play().then(() => { prLevel('voice', [a], prTargetVol('voice'), .8); prMsgLine('voice', ''); prVoiceStat(); })
+        .catch(e => { if (e && e.name === 'AbortError') return; a._want = false; prVoiceErr(e && e.name === 'NotAllowedError' ? 'เบราว์เซอร์ยังไม่อนุญาตให้เล่นเสียง — แตะปุ่ม "▶ ทดลองฟัง" หรือ "ทำต่อ" อีกครั้ง' : 'เล่นเสียงไม่ได้'); });
+}
+function prVoiceStop(reset, sec) {
+    const a = prV.el; if (!a) return; a._want = false;
+    prLevel('voice', [a], 0, sec == null ? .6 : sec, () => { if (!a._want) { a.pause(); if (reset) try { a.currentTime = 0; } catch (e) { } } });
+}
+window.prVoicePreview = function () {
+    prUnlock();
+    if (prV.preview) { prV.preview = false; prVoiceStop(true, .3); prVoiceStat(); return; }
+    if (pm.phase === 'run' || pm.phase === 'prep') return showToast('ทดลองฟังได้ก่อนเริ่มภาวนา', 'info');
+    prV.preview = true; prVoiceStat(); prVoicePlay(true, true);
+};
+
+/* ── เสียงบรรยากาศ: วนต่อเนื่องแบบ Crossfade ── */
+const prAm = { els: [], cur: 0, src: '', on: false, xfading: false };
+function prAmbSrcNow() { const it = prItem('ambient'); const m = it && prMediaState(it.url); return m && m.st === 'ready' ? m.src : (it && !prDriveId(it.url) && !prIsYouTube(it.url) ? it.url : ''); }
+function prAmbEls(src) {
+    if (prAm.src === src && prAm.els.length) return prAm.els;
+    prAm.els.forEach(a => { try { a._want = false; a.pause(); } catch (e) { } });
+    prAm.els = [0, 1].map(() => {
+        const a = prNewEl(src, 'ambient');
+        a.addEventListener('timeupdate', () => prAmbCheck(a));
+        a.addEventListener('ended', () => { if (prAm.on && a === prAm.els[prAm.cur]) prAmbSwap(true); });
+        a.addEventListener('error', () => { if (a._want) prMsgLine('ambient', '⚠️ เล่นเสียงบรรยากาศไม่ได้ โปรดตรวจไฟล์หรือลิงก์'); });
+        return a;
+    });
+    prAm.src = src; prAm.cur = 0; prAm.xfading = false;
+    if (prAm.els[0]._g) prAm.els[0]._g.gain.value = 1;
+    return prAm.els;
+}
+function prAmbXf(a) { const d = a.duration; return isFinite(d) && d > 0 ? Math.min(4, Math.max(.6, d / 6)) : 4; }
+function prAmbCheck(a) {
+    if (!prAm.on || prAm.xfading || a !== prAm.els[prAm.cur]) return;
+    const d = a.duration; if (!isFinite(d) || !d) return;
+    if (d - a.currentTime <= prAmbXf(a)) prAmbSwap(false);
+}
+/** สลับไปตัวเล่นอีกตัว: ตัวใหม่เริ่มจากต้นไฟล์และค่อย ๆ ดังขึ้น ขณะตัวเดิมค่อย ๆ เบาลง (equal-power) */
+function prAmbSwap(hard) {
+    const A = prAm.els[prAm.cur], B = prAm.els[1 - prAm.cur]; if (!A || !B) return;
+    const left = isFinite(A.duration) ? A.duration - A.currentTime : prAmbXf(A);
+    const xf = hard ? .25 : Math.max(.25, Math.min(prAmbXf(A), left));
+    prAm.xfading = true; prAm.cur = 1 - prAm.cur; prAm.swaps = (prAm.swaps || 0) + 1;
+    try { B.currentTime = 0; } catch (e) { }
+    B._want = true; A._want = false;
+    if (A._g && B._g && prCtx) {
+        const N = 48, up = new Float32Array(N), dn = new Float32Array(N);
+        for (let i = 0; i < N; i++) { const x = i / (N - 1); up[i] = Math.sin(x * Math.PI / 2); dn[i] = Math.cos(x * Math.PI / 2); }
+        const t = prCtx.currentTime + .02;
+        [[A._g.gain, dn], [B._g.gain, up]].forEach(([g, c]) => { g.cancelScheduledValues(0); g.setValueAtTime(g.value, t - .01); g.setValueCurveAtTime(c, t, xf); });
+    } else { const v = prTargetVol('ambient'); B.volume = 0; prFadeEl(B, v, xf * 1000); prFadeEl(A, 0, xf * 1000); }
+    B.play().catch(() => { });
+    setTimeout(() => { if (A !== prAm.els[prAm.cur]) { A.pause(); try { A.currentTime = 0; } catch (e) { } } prAm.xfading = false; }, xf * 1000 + 200);
+}
+async function prAmbPlay() {
+    const it = prItem('ambient'); if (!prP().ambientOn || !it || !it.url || prIsYouTube(it.url)) return;
+    let src; try { src = await prMediaLoad(it.url); } catch (e) { return prMsgLine('ambient', '⚠️ ' + (e.message || 'โหลดเสียงบรรยากาศไม่ได้')); }
+    if (!(pm.phase === 'run' && prP().ambientOn)) return;
+    const els = prAmbEls(src), a = els[prAm.cur]; prAm.on = true; a._want = true;
+    if (a._g && !prAm.xfading) { a._g.gain.cancelScheduledValues(0); a._g.gain.value = 1; }
+    prAudioCtx();
+    a.play().then(() => { prLevel('ambient', els, prTargetVol('ambient'), 3.5); prMsgLine('ambient', ''); })
+        .catch(e => { if (e && e.name !== 'AbortError') prMsgLine('ambient', '⚠️ เบราว์เซอร์ยังไม่อนุญาตให้เล่นเสียง — แตะ "ทำต่อ" อีกครั้ง'); });
+    if (prAm.xfading) els[1 - prAm.cur].play().catch(() => { });
+}
+/** หยุด/พักเสียงบรรยากาศ: ค่อย ๆ เบาลงแล้วหยุด · reset=false เล่นต่อจากตำแหน่งเดิมได้ */
+function prAmbStop(reset, sec) {
+    const els = prAm.els; if (!els.length) return;
+    prAm.on = false;
+    prLevel('ambient', els, 0, sec == null ? 3.5 : sec, () => {
+        if (prAm.on) return;
+        els.forEach(a => { a._want = false; a.pause(); });
+        if (reset) { els.forEach(a => { try { a.currentTime = 0; } catch (e) { } if (a._g) { a._g.gain.cancelScheduledValues(0); a._g.gain.value = 0; } }); prAm.cur = 0; prAm.xfading = false; if (els[0]._g) els[0]._g.gain.value = 1; }
+    });
+}
+function prPlay(kind) { if (kind === 'voice') prVoicePlay(false, false); else prAmbPlay(); }
+function prStop(kind, reset, ms) { if (kind === 'voice') prVoiceStop(reset, ms == null ? null : ms / 1000); else prAmbStop(reset, ms == null ? null : ms / 1000); }
 function prStopAll(reset, ms) { prStop('voice', reset, ms); prStop('ambient', reset, ms); }
+/** สถานะเสียงและตัวจับเวลา (อ่านอย่างเดียว · ใช้ตรวจปัญหาเสียง/ทดสอบ) */
+window.prAudioStatus = function () {
+    const g = k => prMaster[k] ? Math.round(prMaster[k].gain.value * 100) / 100 : null;
+    return { phase: pm.phase, cue: pm.msg, ctx: prCtx ? prCtx.state : 'none', before: pm.before, acts: pm.acts, result: pm.result,
+        voice: { playing: !!(prV.el && !prV.el.paused), t: prV.el ? Math.round(prV.el.currentTime * 10) / 10 : 0, gain: g('voice'), preview: prV.preview },
+        ambient: { playing: prAm.els.filter(a => !a.paused).length, cur: prAm.cur, swaps: prAm.swaps || 0, t: prAm.els[prAm.cur] ? Math.round(prAm.els[prAm.cur].currentTime * 10) / 10 : 0, gain: g('ambient'), on: prAm.on } };
+};
+/** เครื่องวัดระดับเสียงบรรยากาศ (ใช้ทดสอบความต่อเนื่อง) · silent=true: ไม่ออกลำโพง วัดอย่างเดียว */
+window.prAnalyser = function (silent) {
+    const ctx = prAudioCtx(), out = prOut('ambient'); if (!ctx || !out) return null;
+    if (!prAnalyser.n) { prAnalyser.n = ctx.createAnalyser(); prAnalyser.n.fftSize = 2048; out.connect(prAnalyser.n); }
+    if (silent) { try { out.disconnect(ctx.destination); } catch (e) { } } else { try { out.connect(ctx.destination); } catch (e) { } }
+    return prAnalyser.n;
+};
+/** โหลดเสียงไว้ล่วงหน้าเมื่อเปิดหน้าภาวนา (ให้พร้อมก่อนกดเริ่ม) */
+function prPrefetch() {
+    const p = prP(), v = prItem('voice'), am = prItem('ambient'), bell = prDef(prCfg().bells);
+    if (p.voiceOn && v && v.url && !prIsYouTube(v.url)) prMediaLoad(v.url, prVoiceStat).catch(() => { });
+    if (p.ambientOn && am && am.url && !prIsYouTube(am.url)) prMediaLoad(am.url).catch(() => { });
+    if (bell && bell.kind !== 'synth' && bell.url) prMediaLoad(bell.url).catch(() => { });
+    prVoiceStat();
+}
 
 /* ═════════════════════════ จับเวลาภาวนา ═════════════════════════ */
-// phase: idle → prep (ระฆังเริ่ม + ข้อความ) → run ⇄ paused → ending (ระฆังจบ + ข้อความ) → done (สรุป)
-const pm = { phase: 'idle', total: 0, remaining: 0, endAt: 0, runStart: 0, pauseStart: 0, paused: 0, timers: [], msg: '', result: null, id: '' };
+// phase: idle → (เช็กใจก่อนภาวนา) → prep (ระฆัง 3 ครั้ง + ข้อความ วินาทีที่ 0/5/10) → run ⇄ paused (เริ่มจับเวลาจริงวินาทีที่ 15)
+//        → ending (ระฆัง 1 ครั้ง + ข้อความ · ปล่อยเสียงกังวาน) → done (เช็กใจหลังภาวนา + สรุป) · เวลาเตรียมตัวไม่นับเป็นชั่วโมงปฏิบัติ
+const pm = { phase: 'idle', total: 0, remaining: 0, endAt: 0, runStart: 0, pauseStart: 0, paused: 0, timers: [], msg: '', result: null, id: '', before: null };
 function prMins() { const p = prP(), s = prCfg().settings; const m = Number(p.mins) || s.defaultMin || 10; return Math.max(1, Math.min(s.maxMin || 120, m)); }
+/** ใช้เวลาตามความยาวเสียงนำปฏิบัติ (เมื่อเปิดตัวเลือกและโหลดเสียงแล้ว) */
+function prVoiceLenSec() {
+    const p = prP(); if (!p.voiceOn || !p.voiceLen) return 0;
+    const it = prItem('voice'), m = it && prMediaState(it.url);
+    return m && m.st === 'ready' && m.dur ? Math.min((prCfg().settings.maxMin || 120) * 60, Math.ceil(m.dur)) : 0;
+}
+function prTotalMs() { const v = prVoiceLenSec(); return v ? v * 1000 : prMins() * 60000; }
 function prClear() { pm.timers.forEach(clearTimeout); pm.timers = []; }
 function prShowMsg(t) {
     pm.msg = t || '';
@@ -185,11 +417,55 @@ function prShowMsg(t) {
         setTimeout(() => { el.textContent = pm.msg; if (pm.msg) el.classList.add('on'); }, pm.msg ? 450 : 0);
     });
 }
+/* ── เช็กใจก่อน/หลังภาวนา (แยกจากเช็กใจในห้องเรียน · ไม่แสดงใน Live Classroom · ไม่บังคับตอบ) ── */
+const PR_STATES = ['สงบ', 'เบิกบาน', 'ผ่อนคลาย', 'เฉย ๆ', 'ฟุ้งซ่าน', 'ง่วงซึม', 'ไม่สบายใจ', 'โปร่งเบา', 'อื่น ๆ'];
+function prStateChips(name, sel, other) {
+    sel = sel || [];
+    return `<div class="pr-states" role="group" aria-label="เลือกได้มากกว่า 1 รายการ">${PR_STATES.map(s => `<label class="pr-st"><input type="checkbox" name="${name}" value="${esc(s)}" ${sel.indexOf(s) >= 0 ? 'checked' : ''} onchange="prStOther('${name}')"><span>${esc(s)}</span></label>`).join('')}</div>
+        <input type="text" class="pr-in pr-st-other" id="${name}-other" maxlength="80" placeholder="อื่น ๆ (โปรดระบุ)" value="${esc(other || '')}" ${sel.indexOf('อื่น ๆ') >= 0 ? '' : 'hidden'}>`;
+}
+window.prStOther = function (name) {
+    const on = !!document.querySelector(`input[name="${name}"][value="อื่น ๆ"]:checked`), o = document.getElementById(name + '-other');
+    if (o) { o.hidden = !on; if (on) o.focus(); }
+};
+function prReadStates(name) {
+    const states = [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(x => x.value);
+    const o = document.getElementById(name + '-other');
+    return { states, other: states.indexOf('อื่น ๆ') >= 0 && o ? o.value.trim().slice(0, 80) : '' };
+}
+function prStatesText(x) {
+    if (!x || !x.states || !x.states.length) return '';
+    return x.states.map(s => s === 'อื่น ๆ' && x.other ? x.other : s).join(', ');
+}
 window.prStart = function () {
     if (pm.phase !== 'idle' && pm.phase !== 'done') return;
-    prAudioCtx(); prClear();
+    prUnlock();
+    if (prP().checkBefore === false) return prStartGo(null);
+    let el = document.getElementById('pr-chk');
+    if (!el) { el = document.createElement('div'); el.id = 'pr-chk'; el.className = 'pr-room pr-chk'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pr-chk-h'); document.body.appendChild(el); }
+    const b = pm.before || {};
+    el.innerHTML = `<div class="pr-chk-in">
+        <h2 class="pr-h" id="pr-chk-h">ก่อนภาวนา...กายและใจเป็นอย่างไร</h2>
+        <p class="pr-muted">เลือกได้มากกว่า 1 รายการ · ไม่บังคับตอบ · เห็นเฉพาะท่าน</p>
+        ${prStateChips('pr-b4', b.states, b.other)}
+        <label class="pr-lbl pr-chk-l">ความรู้สึกเพิ่มเติม (ถ้ามี)<textarea class="pr-in" id="pr-b4-note" rows="2" maxlength="500">${esc(b.note || '')}</textarea></label>
+        <div class="pr-ctl"><button type="button" class="pr-btn pr-main" onclick="prStartGo(true)">เริ่มภาวนา</button><button type="button" class="pr-btn" onclick="prStartGo(false)">ข้าม แล้วเริ่มเลย</button><button type="button" class="pr-btn pr-ghost" onclick="prChkClose()">ยกเลิก</button></div>
+        <label class="pr-sw pr-small-sw"><input type="checkbox" ${prP().checkBefore === false ? 'checked' : ''} onchange="prSet('checkBefore',!this.checked)"><span class="pr-sw-ui" aria-hidden="true"></span><span>ครั้งต่อไปไม่ต้องถาม</span></label>
+    </div>`;
+    el.hidden = false;
+    setTimeout(() => { const f = el.querySelector('input'); if (f) f.focus(); }, 30);
+};
+window.prChkClose = function () { const el = document.getElementById('pr-chk'); if (el) el.remove(); };
+window.prStartGo = function (save) {
+    prUnlock();
+    if (save === true) { const r = prReadStates('pr-b4'), n = document.getElementById('pr-b4-note'); pm.before = { states: r.states, other: r.other, note: n ? n.value.trim().slice(0, 500) : '' }; }
+    else if (save === false) pm.before = null;
+    prChkClose();
+    if (pm.phase !== 'idle' && pm.phase !== 'done') return;
+    prClear(); prV.preview = false; prVoiceStop(true, .1);
     const cfg = prCfg(), p = prP();
-    pm.total = prMins() * 60000; pm.remaining = pm.total; pm.paused = 0; pm.result = null; pm.id = 'MED-' + Date.now();
+    pm.total = prTotalMs(); pm.remaining = pm.total; pm.paused = 0; pm.result = null; pm.id = 'MED-' + Date.now();
+    pm.acts = prActsNow();
     pm.phase = 'prep'; pm.prepStart = Date.now();
     const n = p.bellStart ? cfg.bell.startCount : 0, gap = (cfg.bell.gapSec || 5) * 1000, msgs = p.msgOn ? cfg.messages.start : [];
     const steps = Math.max(n, msgs.length);
@@ -198,26 +474,28 @@ window.prStart = function () {
     }
     const prep = steps ? steps * gap : 0;
     pm.timers.push(setTimeout(prRunBegin, prep));
+    if (document.querySelector('.pr-done')) { try { sessionStorage.removeItem(prResKey()); } catch (e) { } renderApp(); }
     prUpdate(true);
 };
 function prRunBegin() {
     if (pm.phase !== 'prep') return;
     prShowMsg('');
     pm.phase = 'run'; pm.runStart = Date.now(); pm.endAt = Date.now() + pm.remaining;
-    prPlay('voice'); prPlay('ambient');
+    prVoicePlay(true, false); prAmbPlay();
     prUpdate(true);
 }
 window.prPause = function () {
     if (pm.phase !== 'run') return;
     pm.remaining = Math.max(0, pm.endAt - Date.now()); pm.pauseStart = Date.now(); pm.phase = 'paused';
-    prStop('voice', false, 300); prStop('ambient', false, 1500);
+    prVoiceStop(false, .3); prAmbStop(false, 1.5);
     prUpdate(true);
 };
 window.prResume = function () {
     if (pm.phase !== 'paused') return;
+    prUnlock();
     pm.paused += Date.now() - pm.pauseStart; pm.endAt = Date.now() + pm.remaining; pm.phase = 'run';
-    const v = prA.voice; if (prP().voiceOn && v && v.src && !v.ended) { v.play().then(() => prFade('voice', prTargetVol('voice'), 600)).catch(() => { }); }
-    prPlay('ambient');
+    if (prP().voiceOn && prV.el && prV.src && !prV.el.ended) prVoicePlay(false, false);
+    prAmbPlay();
     prUpdate(true);
 };
 /** จบการภาวนา (ครบเวลา หรือกด "สิ้นสุด") — เวลาจริงไม่รวมช่วงเตรียมตัว ช่วงหลังสิ้นสุด และเวลาพัก */
@@ -227,9 +505,11 @@ window.prFinish = function (early) {
     const now = Date.now();
     if (pm.phase === 'paused') pm.paused += now - pm.pauseStart;
     const net = Math.max(0, Math.min(pm.total, now - pm.runStart - pm.paused));
-    pm.result = { id: pm.id, date: (typeof getTodayISO === 'function' ? getTodayISO() : new Date().toISOString().slice(0, 10)), start: pm.runStart, end: now, netMs: net, pausedMs: pm.paused, planned: pm.total, early: !!early };
+    pm.result = { id: pm.id, date: (typeof getTodayISO === 'function' ? getTodayISO() : new Date().toISOString().slice(0, 10)), start: pm.runStart, end: now, netMs: net, pausedMs: pm.paused, planned: pm.total, early: !!early,
+        acts: pm.acts || prActsNow(), before: pm.before, after: null };
+    prKeepResult();
     pm.remaining = 0; pm.phase = 'ending'; prClear();
-    prStop('voice', true, 1200); prStop('ambient', true, 6000);
+    prVoiceStop(true, 1.2); prAmbStop(true, 6);
     const cfg = prCfg(), p = prP(), gap = (cfg.bell.gapSec || 5) * 1000, n = p.bellEnd ? cfg.bell.endCount : 0, msgs = p.msgOn ? cfg.messages.end : [];
     for (let i = 0; i < n; i++) pm.timers.push(setTimeout(prBellStrike, i * gap));
     msgs.forEach((m, i) => pm.timers.push(setTimeout(() => prShowMsg(m), 300 + i * 4500)));
@@ -239,48 +519,56 @@ window.prFinish = function (early) {
 };
 window.prReset = function () {
     prClear(); prStopAll(true, 400); prShowMsg('');
-    pm.phase = 'idle'; pm.result = null; pm.remaining = prMins() * 60000; pm.total = pm.remaining;
+    pm.phase = 'idle'; pm.result = null; pm.remaining = prTotalMs(); pm.total = pm.remaining;
     prUpdate(true);
 };
+/* ผลการภาวนาล่าสุด: เก็บในแท็บนี้ (กลับมาจากแบบบันทึกแล้วยังอยู่) */
+function prResKey() { return 'vocpPrayerLast:' + (currentSession ? currentSession.userId : ''); }
+function prKeepResult() { try { if (pm.result) sessionStorage.setItem(prResKey(), JSON.stringify(pm.result)); } catch (e) { } }
+function prRestoreResult() {
+    if (pm.result || pm.phase !== 'idle') return;
+    try { const r = JSON.parse(sessionStorage.getItem(prResKey()) || 'null'); if (r && r.id && Date.now() - r.end < 6 * 3600000) { pm.result = r; pm.phase = 'done'; pm.bloomShown = r.id; } } catch (e) { }
+}
 function prTick() {
     if (pm.phase === 'run') { pm.remaining = Math.max(0, pm.endAt - Date.now()); if (!pm.remaining) return prFinish(false); }
     prUpdate(false);
 }
 setInterval(prTick, 250);
 
-function prFmt(ms) { const s = Math.ceil(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+function prFmt(ms) { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(Math.floor(s / 60)).padStart(2, '0')) + ':' + String(s % 60).padStart(2, '0'); }
 function prRingHtml(big) {
-    const r = 92, c = 2 * Math.PI * r;
-    return `<div class="pr-clock${big ? ' big' : ''}" role="timer" aria-live="off">
+    const r = 96, c = 2 * Math.PI * r, p = prP();
+    return `<div class="pr-clock${big ? ' big' : ''} sz-${esc(p.clockSize || 'm')}${p.clockShow === false ? ' pr-off' : ''}" role="timer" aria-live="off">
         <svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="${r}" class="pr-ring-bg"/><circle cx="110" cy="110" r="${r}" class="pr-ring" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="0"/></svg>
-        <div class="pr-time" data-pr-time>${prFmt(pm.phase === 'idle' ? prMins() * 60000 : pm.remaining)}</div>
+        <div class="pr-time" data-pr-time>${prFmt(pm.phase === 'idle' ? prTotalMs() : pm.remaining)}</div>
         <div class="pr-sub" data-pr-sub></div></div>`;
 }
 /** อัปเดตเฉพาะตัวเลข วงแหวน และปุ่ม (ไม่ render ทั้งหน้า) */
 function prUpdate(buttons) {
-    const total = pm.phase === 'idle' ? prMins() * 60000 : pm.total || 1;
+    const total = pm.phase === 'idle' ? prTotalMs() : pm.total || 1;
     const rem = pm.phase === 'idle' ? total : pm.phase === 'prep' ? total : pm.remaining;
     const frac = Math.max(0, Math.min(1, rem / total));
     document.querySelectorAll('.pr-ring').forEach(el => { const c = Number(el.getAttribute('stroke-dasharray')); el.setAttribute('stroke-dashoffset', (c * (1 - frac)).toFixed(1)); });
     const hide = prP().hideTime && pm.phase !== 'idle';
     document.querySelectorAll('[data-pr-time]').forEach(el => { el.textContent = hide ? '' : prFmt(rem); el.classList.toggle('pr-hidden', hide); });
-    const sub = { idle: '', prep: 'เตรียมกายและใจ', run: '', paused: 'พักชั่วคราว', ending: 'ครบเวลาแล้ว', done: '' }[pm.phase] || '';
+    const sub = { idle: prVoiceLenSec() ? 'ตามความยาวเสียงนำ' : '', prep: 'เตรียมกายและใจ', run: '', paused: 'พักชั่วคราว', ending: 'ครบเวลาแล้ว', done: '' }[pm.phase] || '';
     document.querySelectorAll('[data-pr-sub]').forEach(el => { el.textContent = hide && pm.phase === 'run' ? 'กำลังภาวนา' : sub; });
     if (buttons) {
         document.querySelectorAll('[data-pr-ctl]').forEach(el => { el.innerHTML = prCtlHtml(el.dataset.prCtl === 'focus'); });
-        document.querySelectorAll('[data-pr-lock]').forEach(el => { el.disabled = pm.phase !== 'idle' && pm.phase !== 'done'; });
+        const lock = pm.phase !== 'idle' && pm.phase !== 'done';
+        document.querySelectorAll('[data-pr-lock]').forEach(el => { el.disabled = lock || (el.classList.contains('pr-dur') && !!prVoiceLenSec()); });
     }
 }
 function prCtlHtml(focus) {
     const b = (fn, label, cls) => `<button type="button" class="pr-btn ${cls || ''}" onclick="${fn}">${label}</button>`;
     let h = '';
-    if (pm.phase === 'idle' || pm.phase === 'done') h = b('prStart()', 'เริ่มภาวนา', 'pr-main') + b('prReset()', 'ตั้งใหม่');
-    else if (pm.phase === 'prep') h = `<span class="pr-note">กำลังเตรียมตัว…</span>` + b('prReset()', 'ยกเลิก');
-    else if (pm.phase === 'run') h = b('prPause()', 'พัก', 'pr-main') + b('prFinish(true)', 'สิ้นสุด') + b('prReset()', 'ตั้งใหม่');
-    else if (pm.phase === 'paused') h = b('prResume()', 'ทำต่อ', 'pr-main') + b('prFinish(true)', 'สิ้นสุด') + b('prReset()', 'ตั้งใหม่');
+    if (pm.phase === 'idle' || pm.phase === 'done') h = b('prStart()', '🪷 เริ่มภาวนา', 'pr-main pr-go');
+    else if (pm.phase === 'prep') h = `<span class="pr-note">กำลังเตรียมกายและใจ…</span>` + b('prReset()', 'ยกเลิก');
+    else if (pm.phase === 'run') h = b('prPause()', 'พัก', 'pr-main') + b('prFinish(true)', 'สิ้นสุด') + b('prReset()', 'ตั้งใหม่', 'pr-ghost');
+    else if (pm.phase === 'paused') h = b('prResume()', 'ทำต่อ', 'pr-main') + b('prFinish(true)', 'สิ้นสุด') + b('prReset()', 'ตั้งใหม่', 'pr-ghost');
     else if (pm.phase === 'ending') h = `<span class="pr-note">ค่อย ๆ กลับมา…</span>`;
-    if (focus) h += b('prExitFocus()', 'ออกจากโหมดเต็มจอ', 'pr-ghost');
-    else if (pm.phase !== 'ending') h += b('prFocus()', '⛶ โหมดภาวนาเต็มจอ', 'pr-ghost');
+    if (focus) h += b('prExitFocus()', 'ออกจากเต็มจอ', 'pr-ghost');
+    else if (pm.phase !== 'ending') h += b('prFocus()', '⛶ เต็มจอ', 'pr-ghost');
     return h;
 }
 
@@ -300,116 +588,243 @@ window.prSub = function (s) { prP().sub = s; prSave(); renderApp(); window.scrol
 window.prRender = function () {
     prLoadFont();
     const p = prP(), sub = p.sub === 'med' ? 'med' : 'read';
+    if (sub === 'med') prRestoreResult();
     setTimeout(prAfter, 0);
-    return `<div class="pr-room">
+    return `<div class="pr-room pr-${sub}-mode">
         <div class="pr-head"><div class="pr-title"><b>VOCP</b> ห้องสวดมนต์และภาวนา</div>
-            <div class="pr-tabs" role="tablist"><button type="button" role="tab" aria-selected="${sub === 'read'}" class="${sub === 'read' ? 'on' : ''}" onclick="prSub('read')">สวดมนต์</button><button type="button" role="tab" aria-selected="${sub === 'med'}" class="${sub === 'med' ? 'on' : ''}" onclick="prSub('med')">ภาวนา</button>
+            <div class="pr-tabs" role="tablist"><button type="button" role="tab" aria-selected="${sub === 'read'}" class="${sub === 'read' ? 'on' : ''}" onclick="prSub('read')">📖 สวดมนต์</button><button type="button" role="tab" aria-selected="${sub === 'med'}" class="${sub === 'med' ? 'on' : ''}" onclick="prSub('med')">🪷 ภาวนา</button>
             ${isAdmin() ? `<button type="button" class="pr-admin-link" onclick="vpNav('prayer_admin')">⚙️ จัดการ</button>` : ''}</div></div>
         ${sub === 'read' ? prReadHtml() : prMedHtml()}
     </div>`;
 };
 
-/* ───────── สวดมนต์: หนังสือแบบพลิกหน้า ───────── */
+/* ───────── สวดมนต์: หนังสือแบบพลิกหน้า (18b9) ─────────
+ * หน้าคู่บนจอกว้าง · หน้าเดียวบนมือถือ · สลับได้ · ขยาย 100–300% (จำค่าเมื่อพลิกหน้า) · Ctrl/Trackpad/Pinch zoom
+ * · โหลดเฉพาะหน้าที่แสดงและหน้าถัดไป · โหมดนำสวดมนต์สำหรับแชร์หน้าจอ Zoom */
+const PR_ZMIN = 1, PR_ZMAX = 3;
 function prBook() { const cfg = prCfg(), p = prP(); return cfg.books.find(b => b.id === p.bookId) || prDef(cfg.books); }
 function prPage(b) { const n = Number(prP().pages[b.id]) || ((b.shortcuts || [])[0] || {}).page || 1; return Math.max(1, Math.min(b.count || 1, n)); }
 function prPageSrc(b, n) { return b.base + 'p' + String(n).padStart(3, '0') + '.' + (b.ext || 'png'); }
+function prHiSrc(b, n) { return b.hiBase ? b.hiBase + 'p' + String(n).padStart(3, '0') + '.' + (b.hiExt || b.ext || 'png') : ''; }
+function prZoomV() { return Math.max(PR_ZMIN, Math.min(PR_ZMAX, Number(prP().zoom) || 1)); }
+/** หน้าคู่หรือหน้าเดียว: auto = หน้าคู่เมื่อพื้นที่กว้างพอ (≥ 900px และไม่ใช่จอแนวตั้งแคบ) */
+function prIsDouble() {
+    const m = prP().spread || 'auto';
+    if (m === '1') return false; if (m === '2') return true;
+    const w = (document.getElementById('pr-desk') || document.documentElement).clientWidth || window.innerWidth;
+    return w >= 900 && window.innerWidth > window.innerHeight * 0.9;
+}
+/** หน้าที่แสดงพร้อมกัน: ปก (หน้า 1) แสดงเดี่ยว แล้วจับคู่ 2–3, 4–5, … */
+function prSpread(b, n) {
+    if (!prIsDouble() || n <= 1) return [n];
+    const l = n % 2 === 0 ? n : n - 1;
+    return l + 1 <= b.count ? [l, l + 1] : [l];
+}
+function prStep(dir) {
+    const b = prBook(); if (!b) return 1;
+    const sp = prSpread(b, prPage(b));
+    if (!prIsDouble()) return sp[0] + dir;
+    return dir > 0 ? sp[sp.length - 1] + 1 : Math.max(1, sp[0] - 2 >= 1 ? sp[0] - (sp[0] === 2 ? 1 : 2) : 1);
+}
 function prReadHtml() {
-    const cfg = prCfg(), b = prBook();
+    const cfg = prCfg(), b = prBook(), p = prP();
     if (!b) return `<div class="pr-empty">ยังไม่มีหนังสือสวดมนต์ที่เผยแพร่</div>`;
-    const bookSel = cfg.books.length > 1 ? `<select class="pr-sel" onchange="prP().bookId=this.value;prSave();renderApp()" aria-label="เลือกหนังสือ">${cfg.books.map(x => `<option value="${esc(x.id)}" ${x.id === b.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>` : '';
+    const bookSel = cfg.books.length > 1 ? `<select class="pr-sel pr-sel-s" onchange="prP().bookId=this.value;prSave();renderApp()" aria-label="เลือกหนังสือ">${cfg.books.map(x => `<option value="${esc(x.id)}" ${x.id === b.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>` : '';
     if (b.kind === 'link') {
         const did = prDriveId(b.url);
         return `<div class="pr-book-wrap">${bookSel}<h2 class="pr-h">${esc(b.title)}</h2>
             ${did ? `<iframe class="pr-frame" src="https://drive.google.com/file/d/${esc(did)}/preview" allow="fullscreen" loading="lazy" title="${esc(b.title)}"></iframe>` : ''}
             <p><a class="pr-btn pr-main" href="${esc(b.url)}" target="_blank" rel="noopener noreferrer">เปิดหนังสือในแท็บใหม่</a></p></div>`;
     }
-    const n = prPage(b);
-    return `<div class="pr-book-wrap">
-        ${bookSel}
-        <nav class="pr-short" aria-label="ปุ่มลัด">${(b.shortcuts || []).map(s => `<button type="button" class="pr-chip" onclick="prGo(${s.page})">${esc(s.label)} <small>หน้า ${s.page}</small></button>`).join('')}
-            ${(b.chapters || []).length ? `<select class="pr-sel" aria-label="เลือกบท" onchange="if(this.value)prGo(+this.value);this.value=''"><option value="">เลือกบท…</option>${b.chapters.map(s => `<option value="${s.page}">${esc(s.label)} (หน้า ${s.page})</option>`).join('')}</select>` : ''}</nav>
-        <div class="pr-desk" id="pr-desk" tabindex="0" aria-label="หนังสือสวดมนต์ ใช้ปุ่มลูกศรซ้ายขวาเพื่อพลิกหน้า">
-            <img id="pr-page" alt="หน้าที่ ${n}" src="${esc(prPageSrc(b, n))}" draggable="false" decoding="async">
+    const n = prPage(b), sm = p.spread || 'auto';
+    return `<div class="pr-book-wrap" id="pr-bookwrap">
+        <div class="pr-btool" id="pr-btool">
+            <nav class="pr-short" aria-label="ปุ่มลัด">${bookSel}${(b.shortcuts || []).map(s => `<button type="button" class="pr-chip" onclick="prGo(${s.page})">${esc(s.label)} <small>${s.page}</small></button>`).join('')}
+                ${(b.chapters || []).length ? `<select class="pr-sel pr-sel-s" aria-label="เลือกบท" onchange="if(this.value)prGo(+this.value);this.value=''"><option value="">เลือกบท…</option>${b.chapters.map(s => `<option value="${s.page}">${esc(s.label)} (หน้า ${s.page})</option>`).join('')}</select>` : ''}</nav>
+            <div class="pr-bar">
+                <button type="button" class="pr-btn pr-bs" id="pr-prev" onclick="prGo(prStep(-1))" aria-label="หน้าก่อนหน้า">‹</button>
+                <label class="pr-pg"><span class="pr-vh">หน้า</span><input id="pr-num" type="number" min="1" max="${b.count}" value="${n}" onchange="prGo(+this.value)" onkeydown="if(event.key==='Enter')this.blur()" aria-label="ไปหน้า"><span id="pr-pgr"></span> / ${b.count}</label>
+                <button type="button" class="pr-btn pr-bs" id="pr-next" onclick="prGo(prStep(1))" aria-label="หน้าถัดไป">›</button>
+                <span class="pr-sep"></span>
+                <span class="pr-seg" role="group" aria-label="รูปแบบหน้า">${[['auto', 'อัตโนมัติ'], ['1', 'หน้าเดียว'], ['2', 'หน้าคู่']].map(([k, l]) => `<button type="button" class="pr-btn pr-bs ${sm === k ? 'on' : ''}" data-spread="${k}" onclick="prSpreadSet('${k}')">${l}</button>`).join('')}</span>
+                <span class="pr-sep"></span>
+                <button type="button" class="pr-btn pr-bs" aria-label="ย่อ" onclick="prZoom(-.25)">−</button>
+                <button type="button" class="pr-btn pr-bs pr-zl" id="pr-zl" onclick="prZoomSet(1)" title="กลับ 100%">${Math.round(prZoomV() * 100)}%</button>
+                <button type="button" class="pr-btn pr-bs" aria-label="ขยาย" onclick="prZoom(.25)">＋</button>
+                <button type="button" class="pr-btn pr-bs" id="pr-fit" onclick="prP().wide=!prP().wide;prP().zoom=1;prSave();prSize()">${p.wide ? 'พอดีหน้า' : '↔ เต็มความกว้าง'}</button>
+                <button type="button" class="pr-btn pr-bs" id="pr-full" onclick="prBookFull(false)">⛶ เต็มจอ</button>
+                <button type="button" class="pr-btn pr-bs pr-leadbtn" onclick="prBookFull(true)" title="สำหรับแชร์หน้าจอใน Zoom">🎙️ โหมดนำสวดมนต์</button>
+                <button type="button" class="pr-btn pr-bs pr-exitbtn" onclick="prBookExit()">✕ ออก</button>
+            </div>
         </div>
-        <div class="pr-bar">
-            <button type="button" class="pr-btn" id="pr-prev" onclick="prGo(prCurPage()-1)" ${n <= 1 ? 'disabled' : ''}>‹ ก่อนหน้า</button>
-            <label class="pr-pg">หน้า <input id="pr-num" type="number" min="1" max="${b.count}" value="${n}" onchange="prGo(+this.value)" onkeydown="if(event.key==='Enter')this.blur()"> / ${b.count}</label>
-            <button type="button" class="pr-btn" id="pr-next" onclick="prGo(prCurPage()+1)" ${n >= b.count ? 'disabled' : ''}>ถัดไป ›</button>
-            <span class="pr-gap"></span>
-            <button type="button" class="pr-btn" aria-label="ย่อ" onclick="prZoom(-.25)">−</button>
-            <button type="button" class="pr-btn" id="pr-fit" onclick="prP().wide=!prP().wide;prP().zoom=1;prSave();prSize()">${prP().wide ? 'พอดีหน้า' : 'เต็มความกว้าง'}</button>
-            <button type="button" class="pr-btn" aria-label="ขยาย" onclick="prZoom(.25)">＋</button>
-            <button type="button" class="pr-btn" id="pr-full" onclick="prBookFull()">เต็มจอ</button>
+        <div class="pr-desk" id="pr-desk" tabindex="0" aria-label="หนังสือสวดมนต์ ใช้ปุ่มลูกศรซ้ายขวาเพื่อพลิกหน้า Ctrl และเลื่อนเพื่อขยาย">
+            <div class="pr-spread" id="pr-spread"></div>
         </div>
-        ${b.source || b.url ? `<p class="pr-src">${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener noreferrer">${esc(b.title)}</a>` : esc(b.title)}${b.source ? ' · ' + esc(b.source) : ''}</p>` : ''}
+        <div class="pr-leadhint" id="pr-leadhint">← → พลิกหน้า · ＋ − ขยาย · Esc ออก</div>
+        ${b.source || b.url ? `<p class="pr-src">${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener noreferrer">${esc(b.title)}</a>` : esc(b.title)}${b.source ? ' · ' + esc(b.source) : ''} · ครบ ${b.count} หน้า</p>` : ''}
     </div>`;
 }
 window.prCurPage = function () { const b = prBook(); return b ? prPage(b) : 1; };
+window.prStep = prStep;
+/** แสดงหน้าปัจจุบัน (หน้าเดียว/หน้าคู่) โดยสร้างเฉพาะ <img> ของหน้าที่แสดง */
+function prPaint(dir) {
+    const b = prBook(), box = document.getElementById('pr-spread'); if (!b || !box) return;
+    const n = prPage(b), sp = prSpread(b, n);
+    box.className = 'pr-spread' + (sp.length === 2 ? ' two' : '') + (prIsDouble() && sp.length === 1 ? (n === 1 ? ' cover' : ' last') : '');
+    box.innerHTML = sp.map(k => `<img class="pr-pimg" alt="หน้าที่ ${k}" src="${esc(prPageSrc(b, k))}" draggable="false" decoding="async"${prHiSrc(b, k) ? ` data-hi="${esc(prHiSrc(b, k))}"` : ''}>`).join('');
+    box.querySelectorAll('img[data-hi]').forEach(img => { const hi = new Image(); hi.onload = () => { img.src = hi.src; }; hi.src = img.dataset.hi; });
+    const num = document.getElementById('pr-num'); if (num) num.value = sp[0];
+    const r = document.getElementById('pr-pgr'); if (r) r.textContent = sp.length === 2 ? '–' + sp[1] : '';
+    const pv = document.getElementById('pr-prev'), nx = document.getElementById('pr-next');
+    if (pv) pv.disabled = sp[0] <= 1; if (nx) nx.disabled = sp[sp.length - 1] >= b.count;
+    document.querySelectorAll('[data-spread]').forEach(x => x.classList.toggle('on', x.dataset.spread === (prP().spread || 'auto')));
+    prSize();
+    if (dir && box.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+        box.animate([{ transform: `perspective(2200px) rotateY(${dir > 0 ? -28 : 28}deg)`, opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'ease-out' });
+    prPreload(b, sp);
+}
 window.prGo = function (i) {
     const b = prBook(); if (!b || b.kind === 'link') return;
     const old = prPage(b), n = Math.max(1, Math.min(b.count, Math.round(Number(i)) || old));
     prP().pages[b.id] = n; prSave();
-    const img = document.getElementById('pr-page');
-    if (!img) return renderApp();
-    img.src = prPageSrc(b, n); img.alt = 'หน้าที่ ' + n;
-    const num = document.getElementById('pr-num'); if (num) num.value = n;
-    const pv = document.getElementById('pr-prev'), nx = document.getElementById('pr-next');
-    if (pv) pv.disabled = n <= 1; if (nx) nx.disabled = n >= b.count;
+    if (!document.getElementById('pr-spread')) return renderApp();
     const desk = document.getElementById('pr-desk'); if (desk) desk.scrollTo(0, 0);
-    if (n !== old && img.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-        img.animate([{ transform: `perspective(1800px) rotateY(${n > old ? -55 : 55}deg)`, opacity: .35 }, { transform: 'perspective(1800px) rotateY(0deg)', opacity: 1 }], { duration: 320, easing: 'ease-out' });
-    prPreload(b, n);
+    prPaint(n === old ? 0 : n > old ? 1 : -1);
 };
-function prPreload(b, n) { [n + 1, n - 1].forEach(k => { if (k >= 1 && k <= b.count) { const i = new Image(); i.src = prPageSrc(b, k); } }); }
-window.prZoom = function (d) { const p = prP(); p.zoom = Math.min(4, Math.max(.5, (p.zoom || 1) + d)); prSave(); prSize(); };
+/** โหลดล่วงหน้าเฉพาะหน้าถัดไป/ก่อนหน้า (ไม่โหลดทั้งเล่ม) */
+function prPreload(b, sp) {
+    const lo = sp[0], hi = sp[sp.length - 1], d = sp.length;
+    [hi + 1, hi + d, lo - 1, lo - d].forEach(k => { if (k >= 1 && k <= b.count && sp.indexOf(k) < 0) { const i = new Image(); i.src = prPageSrc(b, k); } });
+}
+window.prSpreadSet = function (k) { prP().spread = k; prSave(); prPaint(0); };
+window.prZoomSet = function (z, keep) {
+    const desk = document.getElementById('pr-desk'), p = prP(), old = prZoomV();
+    p.zoom = Math.round(Math.max(PR_ZMIN, Math.min(PR_ZMAX, z)) * 100) / 100;
+    if (!keep) prSave();
+    const rx = desk && desk.scrollWidth > desk.clientWidth ? (desk.scrollLeft + desk.clientWidth / 2) / desk.scrollWidth : .5;
+    const ry = desk && desk.scrollHeight > desk.clientHeight ? (desk.scrollTop + desk.clientHeight / 2) / desk.scrollHeight : 0;
+    prSize();
+    if (desk && p.zoom !== old) { desk.scrollLeft = rx * desk.scrollWidth - desk.clientWidth / 2; desk.scrollTop = ry * desk.scrollHeight - (ry ? desk.clientHeight / 2 : 0); }
+};
+window.prZoom = function (d) { prZoomSet(prZoomV() + d); };
 window.prSize = function () {
-    const desk = document.getElementById('pr-desk'), img = document.getElementById('pr-page'); if (!desk || !img) return;
-    const p = prP(), full = document.fullscreenElement === desk;
-    const h = full ? window.innerHeight - 20 : Math.max(420, window.innerHeight - 260);
-    const w = (p.wide ? desk.clientWidth - 16 : Math.min(desk.clientWidth - 16, h * 0.707)) * (p.zoom || 1);
-    img.style.width = Math.round(w) + 'px';
-    const fit = document.getElementById('pr-fit'); if (fit) fit.textContent = p.wide ? 'พอดีหน้า' : 'เต็มความกว้าง';
+    const desk = document.getElementById('pr-desk'), box = document.getElementById('pr-spread'); if (!desk || !box) return;
+    const imgs = box.querySelectorAll('img'); if (!imgs.length) return;
+    const p = prP(), wrap = document.getElementById('pr-bookwrap'), full = wrap && wrap.classList.contains('pr-full');
+    const per = box.classList.contains('two') ? 2 : 1, z = prZoomV();
+    const top = desk.getBoundingClientRect().top;
+    const h = full ? window.innerHeight - 8 : Math.max(380, window.innerHeight - Math.max(60, top) - 14);
+    const fitW = Math.min((desk.clientWidth - 10) / per, (h - 8) * 0.7068);
+    const w = (p.wide ? (desk.clientWidth - 10) / per : fitW) * z;
+    imgs.forEach(img => { img.style.width = Math.floor(w) + 'px'; });
+    desk.classList.toggle('zoomed', z > 1 || !!p.wide);
+    const zl = document.getElementById('pr-zl'); if (zl) zl.textContent = Math.round(z * 100) + '%';
+    const fit = document.getElementById('pr-fit'); if (fit) fit.textContent = p.wide ? 'พอดีหน้า' : '↔ เต็มความกว้าง';
 };
-window.prBookFull = async function () {
-    const desk = document.getElementById('pr-desk'); if (!desk) return;
-    try { if (document.fullscreenElement) await document.exitFullscreen(); else await (desk.requestFullscreen || desk.webkitRequestFullscreen).call(desk); }
-    catch (e) { showToast('เบราว์เซอร์นี้ไม่รองรับเต็มจอ ลองหมุนจอแนวนอนหรือกด "เต็มความกว้าง"', 'info'); }
+/* เต็มจอ / โหมดนำสวดมนต์: ซ่อนเมนูและสิ่งรบกวน · ใช้ได้แม้เบราว์เซอร์ไม่รองรับ Fullscreen API (iPhone) */
+let prBookIdle = 0;
+window.prBookFull = async function (lead) {
+    const wrap = document.getElementById('pr-bookwrap'); if (!wrap) return;
+    if (wrap.classList.contains('pr-full') && !!lead === wrap.classList.contains('pr-lead')) return prBookExit();
+    wrap.classList.add('pr-full'); wrap.classList.toggle('pr-lead', !!lead); document.body.classList.add('pr-book-open');
+    if (lead && !prP().spread) { /* โหมดนำ: หน้าคู่อัตโนมัติเมื่อจอกว้าง */ }
+    try { if (!document.fullscreenElement && wrap.requestFullscreen) await wrap.requestFullscreen(); } catch (e) { /* ใช้แบบเต็มหน้าต่างแทน */ }
+    prBookWake(); prPaint(0);
+    const d = document.getElementById('pr-desk'); if (d) d.focus({ preventScroll: true });
+    if (lead) { const hnt = document.getElementById('pr-leadhint'); if (hnt) { hnt.classList.add('on'); setTimeout(() => hnt.classList.remove('on'), 3500); } }
 };
-document.addEventListener('fullscreenchange', () => { const f = document.getElementById('pr-full'); if (f) f.textContent = document.fullscreenElement ? 'ออกเต็มจอ' : 'เต็มจอ'; setTimeout(window.prSize, 50); if (!document.fullscreenElement && prFocusOn) prExitFocus(true); });
-window.addEventListener('resize', () => window.prSize && window.prSize());
+window.prBookExit = function (fromFs) {
+    const wrap = document.getElementById('pr-bookwrap');
+    if (wrap) wrap.classList.remove('pr-full', 'pr-lead', 'pr-idle');
+    document.body.classList.remove('pr-book-open');
+    if (!fromFs && document.fullscreenElement) document.exitFullscreen().catch(() => { });
+    setTimeout(() => prPaint(0), 60);
+};
+function prBookWake() {
+    const wrap = document.getElementById('pr-bookwrap'); if (!wrap || !wrap.classList.contains('pr-full')) return;
+    wrap.classList.remove('pr-idle'); clearTimeout(prBookIdle);
+    prBookIdle = setTimeout(() => wrap.classList.add('pr-idle'), wrap.classList.contains('pr-lead') ? 2200 : 3500);
+}
+['mousemove', 'touchstart'].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('#pr-bookwrap')) prBookWake(); }, { passive: true }));
+document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) { const w = document.getElementById('pr-bookwrap'); if (w && w.classList.contains('pr-full')) prBookExit(true); }
+    setTimeout(() => { window.prSize && window.prSize(); }, 60);
+    if (!document.fullscreenElement && prFocusOn) prExitFocus(true);
+});
+let prRsT = 0;
+window.addEventListener('resize', () => { clearTimeout(prRsT); prRsT = setTimeout(() => { if (document.getElementById('pr-spread')) prPaint(0); }, 120); });
 document.addEventListener('keydown', e => {
     if (typeof currentTab === 'undefined' || currentTab !== 'prayer' || prP().sub === 'med') return;
     if (!document.getElementById('pr-desk') || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); prGo(prCurPage() + (e.key === 'ArrowRight' ? 1 : -1)); }
+    const k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown' || (k === ' ' && document.body.classList.contains('pr-book-open'))) { e.preventDefault(); prGo(prStep(1)); prBookWake(); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); prGo(prStep(-1)); prBookWake(); }
+    else if ((k === '+' || k === '=') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); prZoom(.25); }
+    else if (k === '-' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); prZoom(-.25); }
+    else if (k === 'Escape' && document.body.classList.contains('pr-book-open')) prBookExit();
 });
-let prTouch = null;
-document.addEventListener('touchstart', e => { if (e.target.closest && e.target.closest('#pr-desk')) prTouch = [e.touches[0].clientX, e.touches[0].clientY]; else prTouch = null; }, { passive: true });
+/* ขยายด้วย Ctrl + ล้อเมาส์ / Trackpad pinch (Chrome, Edge, Firefox ส่งเป็น ctrl+wheel · Safari ส่ง gesture) */
+document.addEventListener('wheel', e => {
+    if (!e.ctrlKey || !e.target.closest || !e.target.closest('#pr-desk')) return;
+    e.preventDefault(); const dy = Math.max(-25, Math.min(25, e.deltaMode ? e.deltaY * 16 : e.deltaY)); prZoomSet(prZoomV() * Math.exp(-dy * 0.01), true); // ล้อเมาส์ 1 คลิก ≈ 25% · Trackpad ละเอียดกว่า clearTimeout(prZoomSet.t); prZoomSet.t = setTimeout(prSave, 400);
+}, { passive: false });
+let prGest = 0;
+document.addEventListener('gesturestart', e => { if (e.target.closest && e.target.closest('#pr-desk')) { e.preventDefault(); prGest = prZoomV(); } });
+document.addEventListener('gesturechange', e => { if (prGest) { e.preventDefault(); prZoomSet(prGest * e.scale, true); } });
+document.addEventListener('gestureend', e => { if (prGest) { e.preventDefault(); prGest = 0; prSave(); } });
+/* นิ้ว: ปัด = พลิกหน้า (เมื่อไม่ได้ขยาย) · สองนิ้ว = ขยาย/ย่อ */
+let prTouch = null, prPinch = null;
+const prDist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+document.addEventListener('touchstart', e => {
+    if (!(e.target.closest && e.target.closest('#pr-desk'))) { prTouch = prPinch = null; return; }
+    if (e.touches.length === 2) { prPinch = { d: prDist(e.touches), z: prZoomV() }; prTouch = null; }
+    else if (e.touches.length === 1) prTouch = [e.touches[0].clientX, e.touches[0].clientY];
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+    if (!prPinch || e.touches.length !== 2) return;
+    e.preventDefault(); prZoomSet(prPinch.z * prDist(e.touches) / prPinch.d, true);
+}, { passive: false });
 document.addEventListener('touchend', e => {
-    if (!prTouch || (prP().zoom || 1) > 1) return;
+    if (prPinch) { if (e.touches.length < 2) { prPinch = null; prSave(); } return; }
+    if (!prTouch || prZoomV() > 1 || prP().wide) { prTouch = null; return; }
     const t = e.changedTouches[0], dx = prTouch[0] - t.clientX, dy = prTouch[1] - t.clientY; prTouch = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) prGo(prCurPage() + Math.sign(dx));
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) prGo(prStep(Math.sign(dx)));
 }, { passive: true });
 
-/* ───────── ภาวนา ───────── */
+/* ───────── ภาวนา (18b9: Desktop 2 คอลัมน์ ซ้าย 65% ภาพ+นาฬิกา · ขวา 35% ตั้งค่า · มือถือเรียงแนวตั้ง) ───────── */
 function prToggle(key, label, extra) {
     return `<label class="pr-sw"><input type="checkbox" ${prP()[key] ? 'checked' : ''} onchange="prSet('${key}',this.checked)"><span class="pr-sw-ui" aria-hidden="true"></span><span>${label}</span>${extra || ''}</label>`;
 }
 function prRange(key, label) { return `<input type="range" min="0" max="100" value="${Number(prP()[key])}" aria-label="${label}" oninput="prSet('${key}',+this.value,true)" class="pr-range">`; }
 window.prSet = function (k, v, live) {
     const p = prP(); p[k] = v; prSave();
-    if (k === 'volVoice' || k === 'volAmbient') { const kind = k === 'volVoice' ? 'voice' : 'ambient'; const a = prA[kind]; if (a && !a.paused) { clearInterval(prA.fade[kind]); a.volume = v / 100; } }
+    if (k === 'volVoice' || k === 'volAmbient') {
+        const kind = k === 'volVoice' ? 'voice' : 'ambient', els = kind === 'voice' ? [prV.el] : prAm.els, playing = els.some(a => a && !a.paused && a._want);
+        if (playing) prLevel(kind, els, v / 100, .15);
+    }
     if (k === 'volBell') prSetBellVol();
-    if ((k === 'voiceOn' || k === 'ambientOn') && (pm.phase === 'run')) { const kind = k === 'voiceOn' ? 'voice' : 'ambient'; v ? prPlay(kind) : prStop(kind, false); }
+    if ((k === 'voiceOn' || k === 'ambientOn') && pm.phase === 'run') { prUnlock(); const kind = k === 'voiceOn' ? 'voice' : 'ambient'; v ? prPlay(kind) : prStop(kind, false); }
+    if (k === 'voiceOn' && v) prPrefetch();
     if (k === 'hideTime') prUpdate(false);
+    if (k === 'voiceLen' || k === 'voiceOn') { if (pm.phase === 'idle' || pm.phase === 'done') { pm.total = prTotalMs(); } prUpdate(true); }
+    if (k === 'clockShow' || k === 'clockSize' || k === 'clockPos') prClockApply();
     if (!live && (k === 'mins')) { if (pm.phase === 'idle' || pm.phase === 'done') { pm.phase = 'idle'; prUpdate(true); } }
 };
+/** ขนาด/ตำแหน่ง/ซ่อน-แสดงนาฬิกา โดยไม่ render ทั้งหน้า */
+function prClockApply() {
+    const p = prP();
+    document.querySelectorAll('.pr-clock').forEach(el => { el.classList.remove('sz-s', 'sz-m', 'sz-l'); el.classList.add('sz-' + (p.clockSize || 'm')); el.classList.toggle('pr-off', p.clockShow === false); });
+    document.querySelectorAll('.pr-stage').forEach(el => { el.classList.remove('pos-center', 'pos-top', 'pos-bottom'); el.classList.add('pos-' + (p.clockPos || 'center')); });
+    document.querySelectorAll('[data-pr-opt]').forEach(b => { const [k, v] = b.dataset.prOpt.split(':'); b.classList.toggle('on', String(p[k] || (k === 'clockSize' ? 'm' : 'center')) === v); });
+}
 window.prPickSound = function (kind, id) {
     const p = prP(); if (kind === 'voice') p.voiceId = id; else p.ambientId = id; prSave();
     prMsgLine(kind, '');
     const it = prItem(kind);
     const ext = document.getElementById('pr-ext-' + kind);
     if (ext) { ext.hidden = !(it && prIsYouTube(it.url)); if (it) ext.href = it.url; }
-    if (pm.phase === 'run') { const a = prA[kind]; if (a) { a.pause(); a.dataset.src = ''; } prPlay(kind); }
+    if (kind === 'voice') { if (prV.preview) { prV.preview = false; prVoiceStop(true, .2); } prPrefetch(); prUpdate(true); }
+    if (pm.phase === 'run') { prUnlock(); if (kind === 'voice') { prVoiceStop(true, .2); setTimeout(() => prVoicePlay(true, false), 250); } else { prAmbStop(true, .8); setTimeout(prAmbPlay, 900); } }
 };
 window.prMinsPick = function (m) {
     const s = prCfg().settings; m = Math.round(Number(m));
@@ -419,42 +834,77 @@ window.prMinsPick = function (m) {
     document.querySelectorAll('.pr-dur').forEach(b => b.classList.toggle('on', Number(b.dataset.m) === m));
     prUpdate(true);
 };
+/* ── ประเภทการปฏิบัติ (ตรงกับ 3.2 รูปแบบการปฏิบัติ ในแบบบันทึกส่วนที่ 3) ── */
+const PR_ACTS = [['chant', 'สวดมนต์'], ['walk', 'เดินจงกรม'], ['sit', 'นั่งสมาธิ'], ['life', 'เจริญสติในชีวิตประจำวัน'], ['other', 'อื่น ๆ']];
+function prActsNow() { const p = prP(), a = Array.isArray(p.acts) && p.acts.length ? p.acts.filter(k => PR_ACTS.some(x => x[0] === k)) : ['sit']; return { list: a.length ? a : ['sit'], other: a.indexOf('other') >= 0 ? String(p.actOther || '').slice(0, 80) : '' }; }
+window.prActToggle = function (k, on) {
+    const p = prP(); let a = prActsNow().list.slice();
+    a = on ? Array.from(new Set(a.concat(k))) : a.filter(x => x !== k);
+    p.acts = a; prSave();
+    const o = document.getElementById('pr-act-other'); if (o) { o.hidden = a.indexOf('other') < 0; if (k === 'other' && on) o.focus(); }
+};
+function prActsHtml() {
+    const a = prActsNow();
+    return `<div class="pr-acts" role="group" aria-label="ประเภทการปฏิบัติ">${PR_ACTS.map(([k, l]) => `<label class="pr-st"><input type="checkbox" ${a.list.indexOf(k) >= 0 ? 'checked' : ''} data-pr-lock onchange="prActToggle('${k}',this.checked)"><span>${l}</span></label>`).join('')}</div>
+        <input type="text" id="pr-act-other" class="pr-in pr-st-other" maxlength="80" placeholder="อื่น ๆ (โปรดระบุ)" value="${esc(prP().actOther || '')}" oninput="prP().actOther=this.value;prSave()" ${a.list.indexOf('other') >= 0 ? '' : 'hidden'}>`;
+}
+function prActsText(x) { return (x && x.list || []).map(k => k === 'other' ? (x.other || 'อื่น ๆ') : (PR_ACTS.find(a => a[0] === k) || [k, k])[1]).join(', '); }
+function prOptBtns(key, opts, def) {
+    const cur = String(prP()[key] || def);
+    return `<span class="pr-seg">${opts.map(([v, l]) => `<button type="button" class="pr-btn pr-bs ${cur === v ? 'on' : ''}" data-pr-opt="${key}:${v}" onclick="prSet('${key}','${v}')">${l}</button>`).join('')}</span>`;
+}
 function prMedHtml() {
     const cfg = prCfg(), p = prP(), s = cfg.settings, sc = prScene();
     if (pm.phase === 'done' && pm.result) return prDoneHtml();
-    const voice = prItem('voice'), amb = prItem('ambient'), mins = prMins();
-    const head = s.headLines.map((t, i) => i === 0 ? `<strong>${esc(t)}</strong>` : `<span>${esc(t)}</span>`).join('');
-    return `<section class="pr-med">
-        ${s.linkUrl ? `<a class="pr-brand" href="${esc(s.linkUrl)}" target="_blank" rel="noopener noreferrer" title="เปิดในแท็บใหม่">${head}</a>` : `<div class="pr-brand">${head}</div>`}
-        <h2 class="pr-h">ตั้งเวลาภาวนา</h2>
-        <p class="pr-lead">ผ่อนคลายกาย ค่อย ๆ รับรู้ลมหายใจตามธรรมชาติ</p>
-        <div class="pr-scene" style="${prSceneStyle(sc, 'circle')}"></div>
-        <div class="pr-stage">${prRingHtml(false)}<div class="pr-cue" aria-live="polite">${esc(pm.msg)}</div></div>
-        <div class="pr-durs" role="group" aria-label="เลือกเวลา">${s.durations.map(m => `<button type="button" class="pr-dur ${m === mins ? 'on' : ''}" data-m="${m}" data-pr-lock onclick="prMinsPick(${m})">${m} นาที</button>`).join('')}
-            <label class="pr-custom">กำหนดเอง <input type="number" min="1" max="${s.maxMin}" value="${mins}" data-pr-lock onchange="prMinsPick(this.value)" aria-label="กำหนดเวลาเอง (นาที)"> นาที</label></div>
-        <div class="pr-ctl" data-pr-ctl="main">${prCtlHtml(false)}</div>
-        <p class="pr-note">เปิดหน้านี้ไว้ระหว่างภาวนา</p>
-        <div class="pr-card">
-            <div class="pr-row">${prToggle('voiceOn', 'เสียงนำปฏิบัติ')}</div>
-            ${cfg.voices.length ? `<select class="pr-sel" aria-label="เลือกเสียงนำปฏิบัติ" onchange="prPickSound('voice',this.value)">${cfg.voices.map(x => `<option value="${esc(x.id)}" ${voice && x.id === voice.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>` : `<div class="pr-muted">ยังไม่มีเสียงนำปฏิบัติ (ผู้ดูแลระบบเพิ่มได้)</div>`}
-            ${prRange('volVoice', 'ระดับเสียงนำปฏิบัติ')}
-            <a id="pr-ext-voice" class="pr-link" target="_blank" rel="noopener noreferrer" ${voice && prIsYouTube(voice.url) ? `href="${esc(voice.url)}"` : 'hidden'}>เปิดฟังเสียงนำจาก YouTube ในแท็บใหม่</a>
-            <div class="pr-muted" id="pr-msg-voice"></div>
-            <hr>
-            <div class="pr-row">${prToggle('ambientOn', 'เสียงบรรยากาศ')}</div>
-            ${cfg.ambients.length ? `<select class="pr-sel" aria-label="เลือกเสียงบรรยากาศ" onchange="prPickSound('ambient',this.value)">${cfg.ambients.map(x => `<option value="${esc(x.id)}" ${amb && x.id === amb.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>` : `<div class="pr-muted">ยังไม่มีเสียงบรรยากาศ</div>`}
-            ${prRange('volAmbient', 'ระดับเสียงบรรยากาศ')}
-            <div class="pr-muted" id="pr-msg-ambient"></div>
-            <hr>
-            <div class="pr-row">${prToggle('bellStart', 'ระฆังเริ่มต้น')}${prToggle('bellEnd', 'ระฆังสิ้นสุด')}</div>
-            <div class="pr-row"><span class="pr-lbl">ระดับเสียงระฆัง</span><button type="button" class="pr-btn pr-small" onclick="prBellStrike()">🔔 ลองฟัง</button></div>
-            ${prRange('volBell', 'ระดับเสียงระฆัง')}
-            <hr>
-            <div class="pr-row">${prToggle('msgOn', 'ข้อความเกื้อกูลใจ')}${prToggle('hideTime', 'ซ่อนตัวเลขเวลา')}</div>
-            <p class="pr-muted">เสียงนำปฏิบัติและเสียงบรรยากาศเล่นพร้อมกันได้ · เสียงบรรยากาศเล่นวนและค่อย ๆ ดังขึ้น–เบาลง</p>
+    const voice = prItem('voice'), amb = prItem('ambient'), mins = prMins(), vlen = prVoiceLenSec();
+    const brand = s.headLines.map((t, i) => i === 0 ? `<strong>${esc(t)}</strong>` : `<span>${esc(t)}</span>`).join(' · ');
+    return `<section class="pr-med2">
+        <div class="pr-mgrid">
+            <div class="pr-mleft">
+                <div class="pr-mscene" style="${prSceneStyle(sc, 'focus')}">
+                    <div class="pr-stage pos-${esc(p.clockPos || 'center')}">${prRingHtml(false)}<div class="pr-cue" aria-live="polite">${esc(pm.msg)}</div></div>
+                    <button type="button" class="pr-scene-btn" onclick="prGallery()" title="เลือกพื้นที่พักใจ">🏞️ เปลี่ยนภาพ</button>
+                </div>
+                <p class="pr-tag">${s.linkUrl ? `<a class="pr-brand1" href="${esc(s.linkUrl)}" target="_blank" rel="noopener noreferrer">${brand}</a>` : brand} — “${esc(s.tagline)}”</p>
+            </div>
+            <div class="pr-mright">
+                <div class="pr-ctl pr-ctl-top" data-pr-ctl="main">${prCtlHtml(false)}</div>
+                <div class="pr-card">
+                    <div class="pr-lbl">ประเภทการปฏิบัติ</div>
+                    ${prActsHtml()}
+                    <div class="pr-lbl">ระยะเวลา ${vlen ? `<span class="pr-muted">· ใช้ตามความยาวเสียงนำ ${prMmss(vlen)} นาที</span>` : ''}</div>
+                    <div class="pr-durs" role="group" aria-label="เลือกเวลา">${s.durations.map(m => `<button type="button" class="pr-dur ${m === mins ? 'on' : ''}" data-m="${m}" data-pr-lock onclick="prMinsPick(${m})">${m}</button>`).join('')}
+                        <label class="pr-custom"><input type="number" min="1" max="${s.maxMin}" value="${mins}" data-pr-lock onchange="prMinsPick(this.value)" aria-label="กำหนดเวลาเอง (นาที)"> นาที</label></div>
+                </div>
+                <details class="pr-card pr-fold" ${p.foldSound === false ? '' : 'open'} ontoggle="prP().foldSound=this.open;prSave()">
+                    <summary>🔊 เสียง</summary>
+                    <div class="pr-row">${prToggle('voiceOn', 'เสียงนำปฏิบัติ')}</div>
+                    ${cfg.voices.length ? `<select class="pr-sel" aria-label="เลือกเสียงนำปฏิบัติ" onchange="prPickSound('voice',this.value)">${cfg.voices.map(x => `<option value="${esc(x.id)}" ${voice && x.id === voice.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>
+                    <div class="pr-row pr-vrow"><button type="button" class="pr-btn pr-bs" id="pr-vprev" onclick="prVoicePreview()">▶ ทดลองฟัง</button><span class="pr-vstat" id="pr-vstat" aria-live="polite"></span></div>
+                    ${prToggle('voiceLen', 'ใช้เวลาตามความยาวเสียงนำ', ' <span class="pr-muted" id="pr-vlen-info"></span>')}` : `<div class="pr-muted">ยังไม่มีเสียงนำปฏิบัติ (ผู้ดูแลระบบเพิ่มได้)</div>`}
+                    ${prRange('volVoice', 'ระดับเสียงนำปฏิบัติ')}
+                    <a id="pr-ext-voice" class="pr-link" target="_blank" rel="noopener noreferrer" ${voice && prIsYouTube(voice.url) ? `href="${esc(voice.url)}"` : 'hidden'}>เปิดฟังเสียงนำจาก YouTube ในแท็บใหม่</a>
+                    <div class="pr-muted" id="pr-msg-voice" aria-live="polite"></div>
+                    <hr>
+                    <div class="pr-row">${prToggle('ambientOn', 'เสียงบรรยากาศ')}</div>
+                    ${cfg.ambients.length ? `<select class="pr-sel" aria-label="เลือกเสียงบรรยากาศ" onchange="prPickSound('ambient',this.value)">${cfg.ambients.map(x => `<option value="${esc(x.id)}" ${amb && x.id === amb.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>` : `<div class="pr-muted">ยังไม่มีเสียงบรรยากาศ</div>`}
+                    ${prRange('volAmbient', 'ระดับเสียงบรรยากาศ')}
+                    <div class="pr-muted" id="pr-msg-ambient" aria-live="polite"></div>
+                    <hr>
+                    <div class="pr-row">${prToggle('bellStart', 'ระฆังเริ่ม')}${prToggle('bellEnd', 'ระฆังจบ')}<button type="button" class="pr-btn pr-bs" onclick="prBellStrike()">🔔 ลองฟัง</button></div>
+                    ${prRange('volBell', 'ระดับเสียงระฆัง')}
+                </details>
+                <details class="pr-card pr-fold" ${p.foldView ? 'open' : ''} ontoggle="prP().foldView=this.open;prSave()">
+                    <summary>⏱️ นาฬิกาและข้อความ</summary>
+                    <div class="pr-row">${prToggle('clockShow', 'แสดงนาฬิกา')}${prToggle('hideTime', 'ซ่อนตัวเลขเวลา')}</div>
+                    <div class="pr-row"><span class="pr-lbl">ขนาด</span>${prOptBtns('clockSize', [['s', 'เล็ก'], ['m', 'กลาง'], ['l', 'ใหญ่']], 'm')}</div>
+                    <div class="pr-row"><span class="pr-lbl">ตำแหน่ง</span>${prOptBtns('clockPos', [['top', 'บน'], ['center', 'กลาง'], ['bottom', 'ล่าง']], 'center')}</div>
+                    <div class="pr-row">${prToggle('msgOn', 'ข้อความเกื้อกูลใจ')}</div>
+                    <div class="pr-row"><label class="pr-sw"><input type="checkbox" ${p.checkBefore === false ? '' : 'checked'} onchange="prSet('checkBefore',this.checked)"><span class="pr-sw-ui" aria-hidden="true"></span><span>เช็กใจก่อนภาวนา</span></label></div>
+                </details>
+                <p class="pr-muted">เปิดหน้านี้ไว้ระหว่างภาวนา · ระฆัง 3 ครั้งและข้อความเตรียมใจ 15 วินาทีแรกไม่นับเป็นเวลาปฏิบัติ</p>
+            </div>
         </div>
-        <button type="button" class="pr-btn pr-scene-btn" onclick="prGallery()">🏞️ เลือกพื้นที่พักใจของคุณ</button>
-        <p class="pr-tag">“${esc(s.tagline)}”</p>
     </section>`;
 }
 function prDoneHtml() {
@@ -463,48 +913,86 @@ function prDoneHtml() {
     const saved = prSavedMed(r.id);
     const canSave = isStudent() && netMin >= 1;
     const anim = pm.bloomShown !== r.id; pm.bloomShown = r.id; // ภาพบัวบานเล่นครั้งเดียวต่อการภาวนาหนึ่งครั้ง
+    const a = r.after || {}, b4 = prStatesText(r.before);
     return `<section class="pr-med pr-done${anim ? ' pr-anim' : ''}">
         <div class="pr-tree" role="img" aria-label="ดอกบัวกำลังเบ่งบาน"><span class="pr-bud"></span><span class="pr-bloom"></span></div>
         ${cfg.messages.thanks.map((m, i) => i === 0 ? `<h2 class="pr-h">${esc(m)}</h2>` : `<p class="pr-lead">${esc(m)}</p>`).join('')}
         <div class="pr-card pr-sum">
             <div><span>วันที่</span><b>${typeof formatThaiDate === 'function' ? formatThaiDate(r.date) : r.date}</b></div>
-            <div><span>เวลาเริ่ม</span><b>${t(r.start)}</b></div>
-            <div><span>เวลาสิ้นสุด</span><b>${t(r.end)}</b></div>
+            <div><span>เวลาเริ่ม – สิ้นสุด</span><b>${t(r.start)} – ${t(r.end)}</b></div>
             <div><span>ปฏิบัติจริง (หักเวลาพัก)</span><b>${netMin} นาที ${netSec} วินาที</b></div>
             ${r.pausedMs >= 1000 ? `<div><span>เวลาพัก</span><b>${Math.round(r.pausedMs / 60000)} นาที</b></div>` : ''}
+            <div><span>ประเภทการปฏิบัติ</span><b>${esc(prActsText(r.acts) || '—')}</b></div>
+        </div>
+        <div class="pr-card pr-after">
+            <h3 class="pr-h3">หลังภาวนา...กายและใจเป็นอย่างไร</h3>
+            <p class="pr-muted">เลือกได้มากกว่า 1 รายการ · ไม่บังคับตอบ · เห็นเฉพาะท่าน</p>
+            ${prStateChips('pr-af', a.states, a.other)}
+            <label class="pr-lbl pr-chk-l">สภาวะระหว่างปฏิบัติ<textarea class="pr-in" id="pr-af-during" rows="2" maxlength="1000" oninput="prAfterSave()">${esc(a.during || '')}</textarea></label>
+            <label class="pr-lbl pr-chk-l">สภาวะหลังปฏิบัติ<textarea class="pr-in" id="pr-af-after" rows="2" maxlength="1000" oninput="prAfterSave()">${esc(a.afterText || '')}</textarea></label>
+            <label class="pr-lbl pr-chk-l">สิ่งที่ได้เรียนรู้จากการภาวนา<textarea class="pr-in" id="pr-af-learn" rows="2" maxlength="1000" oninput="prAfterSave()">${esc(a.learn || '')}</textarea></label>
+            <div class="pr-cmp" id="pr-cmp">${prCmpHtml(r)}</div>
         </div>
         <div class="pr-ctl">
-            ${canSave ? (saved ? `<span class="pr-ok">✓ ส่งข้อมูลไปที่แบบบันทึกแล้ว</span><button type="button" class="pr-btn" onclick="prToRecord(true)">เปิดแบบบันทึกอีกครั้ง</button>` : `<button type="button" class="pr-btn pr-main" onclick="prToRecord()">บันทึกการปฏิบัติธรรม</button>`) : ''}
+            ${canSave ? (saved ? `<span class="pr-ok">✓ ส่งข้อมูลไปที่แบบบันทึกแล้ว</span><button type="button" class="pr-btn" onclick="prToRecord(true)">เปิดแบบบันทึกอีกครั้ง</button>` : `<button type="button" class="pr-btn pr-main" onclick="prToRecord()">📝 บันทึกการปฏิบัติธรรมในชีวิตประจำวัน</button>`) : ''}
             <button type="button" class="pr-btn" onclick="prAgain()">ภาวนาอีกครั้ง</button>
             <button type="button" class="pr-btn" onclick="prBack()">กลับสู่ห้องภาวนา</button>
         </div>
         ${isStudent() && netMin < 1 ? '<p class="pr-muted">ระยะเวลาน้อยกว่า 1 นาที จึงยังไม่บันทึกเป็นชั่วโมงปฏิบัติ</p>' : ''}
-        ${isStudent() ? '<p class="pr-muted">ระบบไม่นับชั่วโมงจากการเปิดตัวจับเวลา — ชั่วโมงจะนับเมื่อท่านตรวจและกดบันทึกในแบบบันทึกการปฏิบัติธรรมประจำวันเท่านั้น</p>' : ''}
+        ${isStudent() ? '<p class="pr-muted">ระบบไม่นับชั่วโมงจากการเปิดตัวจับเวลา — ชั่วโมงจะนับเมื่อท่านตรวจและกดบันทึกในแบบบันทึกการปฏิบัติธรรมประจำวัน (เมนู 6 ส่วนที่ 3) เท่านั้น</p>' : ''}
     </section>`;
 }
-window.prAgain = function () { pm.phase = 'idle'; pm.result = null; renderApp(); setTimeout(prStart, 50); };
-window.prBack = function () { pm.phase = 'idle'; pm.result = null; renderApp(); window.scrollTo(0, 0); };
+/** แสดงสภาวะก่อนและหลังเคียงกัน (ไม่ตัดสินว่าดีขึ้นหรือแย่ลง) */
+function prCmpHtml(r) {
+    const b4 = prStatesText(r.before), af = prStatesText(r.after);
+    if (!b4 && !af) return '';
+    return `<div class="pr-cmp-h">สภาวะที่ท่านสังเกตได้ <span class="pr-muted">(ทุกสภาวะเป็นสิ่งที่เกิดขึ้นตามธรรมชาติ ไม่มีถูกหรือผิด)</span></div>
+        <div class="pr-cmp-g"><div><span>ก่อนภาวนา</span><b>${esc(b4 || '—')}</b>${r.before && r.before.note ? `<small>${esc(r.before.note)}</small>` : ''}</div><div><span>หลังภาวนา</span><b>${esc(af || '—')}</b></div></div>`;
+}
+window.prAfterSave = function () {
+    const r = pm.result; if (!r) return;
+    const st = prReadStates('pr-af'), g = id => { const el = document.getElementById(id); return el ? el.value.trim().slice(0, 1000) : ''; };
+    r.after = { states: st.states, other: st.other, during: g('pr-af-during'), afterText: g('pr-af-after'), learn: g('pr-af-learn') };
+    prKeepResult();
+    const c = document.getElementById('pr-cmp'); if (c) c.innerHTML = prCmpHtml(r);
+};
+document.addEventListener('change', e => { if (e.target && (e.target.name === 'pr-af' || e.target.id === 'pr-af-other')) prAfterSave(); });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'pr-af-other') prAfterSave(); });
+window.prAgain = function () { try { sessionStorage.removeItem(prResKey()); } catch (e) { } pm.phase = 'idle'; pm.result = null; pm.before = null; renderApp(); setTimeout(prStart, 50); };
+window.prBack = function () { try { sessionStorage.removeItem(prResKey()); } catch (e) { } pm.phase = 'idle'; pm.result = null; pm.before = null; renderApp(); window.scrollTo(0, 0); };
 
-/* ───────── ส่งต่อไป "ปฏิบัติธรรมประจำวัน" (ส่วนที่ 3) ───────── */
+/* ───────── ส่งต่อไป "ปฏิบัติธรรมประจำวัน" (เมนู 6 ส่วนที่ 3) ─────────
+ * เติมให้: วันที่ เวลาเริ่ม–สิ้นสุด (สุทธิหลังหักเวลาพัก) ประเภท สภาวะก่อน/ระหว่าง/หลัง และการเรียนรู้
+ * นักศึกษาเติมสถานที่และตรวจข้อมูลเอง แล้วกดบันทึกเพื่อยืนยัน · ใช้แบบฟอร์ม/ฐานข้อมูลเดิม · กันบันทึกซ้ำด้วย medRef */
 function prSavedKey() { return 'vocpPrayerSaved:' + (currentSession ? currentSession.userId : ''); }
 function prSavedMed(id) {
     try { if ((JSON.parse(localStorage.getItem(prSavedKey()) || '[]')).indexOf(id) >= 0) return true; } catch (e) { }
     const st = (appData.practiceByUser || {})[currentSession && currentSession.userId] || {};
     return (st.daily || []).some(x => x.medRef === id);
 }
-window.prToRecord = function (again) {
-    const r = pm.result; if (!r || !isStudent()) return;
-    const st = (appData.practiceByUser || {})[currentSession.userId] || {};
-    if ((st.daily || []).some(x => x.medRef === r.id)) { showToast('การภาวนาครั้งนี้บันทึกไว้แล้ว — ไม่บันทึกซ้ำ', 'info'); return; }
+function prRecordFields(r) {
     const netMin = Math.floor(r.netMs / 60000);
     const hm = d => { const x = new Date(d); return String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); };
     const startMin = new Date(r.start).getHours() * 60 + new Date(r.start).getMinutes();
     const endMin = (startMin + netMin) % 1440;
-    const fields = {
-        date: r.date, place: 'ห้องภาวนาออนไลน์ VOCP', start: hm(r.start), end: String(Math.floor(endMin / 60)).padStart(2, '0') + ':' + String(endMin % 60).padStart(2, '0'),
-        act_sit: '1', medRef: r.id,
-        during: r.pausedMs >= 60000 ? `(ภาวนาจริง ${netMin} นาที หักเวลาพัก ${Math.round(r.pausedMs / 60000)} นาที · เวลาสิ้นสุดจริง ${hm(r.end)} น.)` : ''
+    const acts = r.acts && r.acts.list && r.acts.list.length ? r.acts.list : ['sit'], a = r.after || {}, b = r.before || {};
+    const join = arr => arr.filter(Boolean).join('\n');
+    const f = {
+        date: r.date, place: '', start: hm(r.start), end: String(Math.floor(endMin / 60)).padStart(2, '0') + ':' + String(endMin % 60).padStart(2, '0'),
+        medRef: r.id, otherActivity: acts.indexOf('other') >= 0 ? (r.acts.other || '') : '',
+        before: join([prStatesText(b) ? 'เช็กใจก่อนภาวนา: ' + prStatesText(b) : '', b.note || '']),
+        during: join([a.during || '', r.pausedMs >= 60000 ? `(ภาวนาจริง ${netMin} นาที หักเวลาพัก ${Math.round(r.pausedMs / 60000)} นาที · เวลาสิ้นสุดจริง ${hm(r.end)} น.)` : '']),
+        after: join([prStatesText(a) ? 'เช็กใจหลังภาวนา: ' + prStatesText(a) : '', a.afterText || '', a.learn ? 'สิ่งที่ได้เรียนรู้: ' + a.learn : ''])
     };
+    PR_ACTS.forEach(([k]) => { f['act_' + k] = acts.indexOf(k) >= 0 ? '1' : ''; });
+    return { fields: f, netMin };
+}
+window.prToRecord = function (again) {
+    const r = pm.result; if (!r || !isStudent()) return;
+    prAfterSave();
+    const st = (appData.practiceByUser || {})[currentSession.userId] || {};
+    if ((st.daily || []).some(x => x.medRef === r.id)) { showToast('การภาวนาครั้งนี้บันทึกไว้แล้ว — ไม่บันทึกซ้ำ', 'info'); return; }
+    const { fields, netMin } = prRecordFields(r);
     const key = typeof pmDraftLocalKey === 'function' ? pmDraftLocalKey('daily:new') : 'vocpDraft:' + currentSession.userId + ':daily:new';
     let old = null; try { old = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { }
     const hasOld = old && old.fields && Object.keys(old.fields).some(k => k !== 'date' && old.fields[k]);
@@ -515,9 +1003,10 @@ window.prToRecord = function (again) {
     if (typeof pmEditDailyId !== 'undefined') try { pmEditDailyId = ''; } catch (e) { }
     sessionStorage.setItem('vocpPmSection', '3');
     if (typeof pmGo === 'function') { currentTab = 'practice_retreat'; pmGo(3); } else vpNav('practice_retreat');
-    setTimeout(() => { const f = document.getElementById('pm-daily-form'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
-    showToast(`เติมวันที่และเวลาให้แล้ว (ปฏิบัติจริง ${netMin} นาที) — กรุณาเพิ่มรายละเอียดแล้วกดบันทึกเพื่อยืนยัน`, 'info');
+    setTimeout(() => { const f = document.getElementById('pm-daily-form'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const pl = document.getElementById('dy-place'); if (pl && !pl.value) setTimeout(() => pl.focus({ preventScroll: true }), 600); } }, 120);
+    showToast(`เติมข้อมูลจากการภาวนาให้แล้ว (ปฏิบัติจริง ${netMin} นาที) — กรุณาเติมสถานที่ ตรวจข้อมูล แล้วกดบันทึกเพื่อยืนยัน`, 'info');
 };
+window.prRecordFields = prRecordFields;
 
 /* ───────── เลือกพื้นที่พักใจ ───────── */
 window.prGallery = function () {
@@ -537,7 +1026,7 @@ window.prPickScene = function (id) {
     if (!id) { p.plain = true; } else {
         p.plain = false; p.sceneId = id;
         const sc = cfg.scenes.find(x => x.id === id);
-        if (p.pairSound && sc && sc.ambientId && cfg.ambients.some(a => a.id === sc.ambientId)) { p.ambientId = sc.ambientId; if (pm.phase === 'run') { const a = prA.ambient; if (a) { a.pause(); a.dataset.src = ''; } prPlay('ambient'); } }
+        if (p.pairSound && sc && sc.ambientId && cfg.ambients.some(a => a.id === sc.ambientId)) { p.ambientId = sc.ambientId; if (pm.phase === 'run') { prAmbStop(true, .8); setTimeout(prAmbPlay, 900); } }
     }
     prSave(); if (typeof closeModal === 'function') closeModal(); renderApp();
     if (prFocusOn) prFocus();
@@ -570,7 +1059,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && prFocusOn)
 function prAfter() {
     if (typeof currentTab === 'undefined' || currentTab !== 'prayer') return;
     prUpdate(true);
-    if (prP().sub !== 'med') { prSize(); const b = prBook(); if (b && b.kind !== 'link') prPreload(b, prPage(b)); }
+    if (prP().sub !== 'med') prPaint(0);
+    else { prPrefetch(); prClockApply(); }
 }
 
 /* ───────── การ์ดบน Dashboard ───────── */
@@ -661,9 +1151,20 @@ function prEdAudioRow(list, i, it) {
         <div class="pr-adm-row-b"><input class="pr-in" value="${esc(it.url || '')}" ${it.kind === 'synth' ? 'disabled placeholder="เสียงสังเคราะห์ในเบราว์เซอร์ (ไม่ต้องใช้ไฟล์)"' : ''} aria-label="ลิงก์" onchange="prEdSet('${list}',${i},'url',this.value.trim())">
         ${it.kind === 'synth' ? `<button type="button" class="pr-btn pr-small" onclick="prBellSynth(prAudioCtx().currentTime+.02)">🔔 ลองฟัง</button>`
             : yt ? `<a class="pr-link" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์ YouTube</a> <span class="pr-muted">(YouTube เล่นในแท็บใหม่ ไม่เล่นพร้อมตัวจับเวลา)</span>`
-            : `<audio controls preload="none" src="${esc(prAudioSrc(it.url))}"></audio>`}
+            : prDriveId(it.url) ? `<span class="pr-edplay"><button type="button" class="pr-btn pr-small" onclick="prEdPlay(this,'${esc(it.url)}')">▶ โหลดและลองฟัง</button></span>`
+            : `<audio controls preload="none" src="${esc(it.url)}"></audio>`}
         ${it.fileId ? '<span class="pr-muted">ไฟล์ใน Google Drive</span>' : ''}</div></div>`;
 }
+/** 18b9: ลองฟังไฟล์จาก Google Drive ในหน้าจัดการ (ขอผ่าน Apps Script เหมือนหน้าภาวนา) */
+window.prEdPlay = async function (btn, url) {
+    const box = btn.parentElement; btn.disabled = true; btn.textContent = '⏳ กำลังโหลด…';
+    try {
+        const src = await prMediaLoad(url, m => { if (m.st === 'loading' && m.pct) btn.textContent = '⏳ กำลังโหลด… ' + m.pct + '%'; });
+        const m = prMediaState(url);
+        box.innerHTML = `<audio controls src="${src}"></audio> <span class="pr-muted">✓ เล่นได้${m && m.dur ? ' · ความยาว ' + prMmss(m.dur) + ' นาที' : ''}</span>`;
+        const au = box.querySelector('audio'); if (au) au.play().catch(() => { });
+    } catch (e) { btn.disabled = false; btn.textContent = '▶ ลองอีกครั้ง'; box.insertAdjacentHTML('beforeend', ` <span class="pr-warn">⚠️ ${esc(e.message || 'เล่นไม่ได้')}</span>`); }
+};
 function prEdAddForm(list) {
     const img = list === 'scenes';
     return `<form class="pr-adm-add" onsubmit="prEdAdd(event,'${list}')">
