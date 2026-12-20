@@ -69,7 +69,7 @@
                 <button type="button" onclick="v8RefreshAll()" title="โหลดข้อมูลล่าสุด และวาดจอนำเสนอใหม่">🔄 อัปเดต</button>
                 <span class="v8-onair">${v8.screen ? `บนจอขณะนี้: <b>${esc(TNAME[v8.screen])}</b>${v8.hidden ? ' (ซ่อนอยู่)' : ''}` : 'ยังไม่ได้แสดงบนจอ'}</span>
             </div>
-            ${v8.preview ? '<div class="v8-prev"><iframe id="v8-prev" title="Preview จอนำเสนอ"></iframe></div>' : ''}
+            ${v8.preview ? '<p class="v8-prevlab" id="v8-prevlab" aria-live="polite"></p><div class="v8-prev"><iframe id="v8-prev" title="Preview จอนำเสนอ"></iframe></div>' : ''}
             <div id="v8-tool">${toolHtml()}</div>
             <p class="lc-foot">เลือกเครื่องมือเพื่อเตรียมกิจกรรม แล้วกด “แสดงผลบนจอ” เมื่อพร้อม — จอนำเสนอเปลี่ยนตามโดยไม่ต้องแชร์ Zoom ใหม่ • จอนำเสนอไม่แสดงชื่อหรือข้อมูลรายบุคคล</p>
         </section>`;
@@ -646,11 +646,11 @@
         doc.close();
     }
     function presDoc() { const w = lc() && lc().win; return w && !w.closed ? w.document : null; }
-    function presHtml(force) {
-        const s = v8.screen, base = new URL('live/', location.href).href;
+    function presHtml(force, scr) {
+        const s = scr || v8.screen, base = new URL('live/', location.href).href;
         const top = (label) => `<div class="top"><span>🪷 | VOCP Learning Space</span><span class="st"><i class="dot"></i>${esc(label)} | <span class="clk">${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false })}</span> น.</span></div>`;
         if (['poll', 'wordcloud', 'qa', 'reflection'].includes(s)) {
-            const a = curAct(s); if (!a) return top(TNAME[s]) + '<div class="wrap"><p class="q">รอสักครู่...</p></div>';
+            const a = curAct(s); if (!a) return top(TNAME[s]) + `<div class="wrap"><p class="q">${v8.loading ? 'กำลังโหลดกิจกรรม…' : `ยังไม่มี ${esc(TNAME[s])} ในคาบนี้`}</p><p class="n">${v8.loading ? '' : 'สร้างคำถามที่แผงด้านล่าง แล้วกด “แสดงผลบนจอ”'}</p></div>`;
             const r = v8.res[a.id] || {}, n = `<p class="n">ผู้ร่วมกิจกรรม ${r.n || 0} คน${a.status === 'open' ? ' • กำลังเปิดรับคำตอบ' : a.status === 'closed' ? ' • ปิดรับคำตอบแล้ว' : ''}</p>`;
             if (s === 'poll') return top('Live Poll') + `<div class="wrap"><p class="q">${esc(a.title)}</p>${n}${a.hideUntilClosed && a.status !== 'closed' ? '<p class="q" style="font-size:32px;color:#6B7A72">🙈 ผลจะแสดงเมื่อปิดรับคำตอบ</p>' : pollChart(a, r, true)}</div>`;
             if (s === 'wordcloud') return top('Word Cloud') + `<div class="wrap"><p class="q">${esc(a.title)}</p>${n}<canvas id="wc" class="wc" width="1500" height="780"></canvas></div>`;
@@ -698,27 +698,40 @@
         }
         presTick();
     }
-    function presTick(d) {
-        if (!d) { const pf = v8.preview && document.getElementById('v8-prev'); if (pf && pf.contentDocument) presTick(pf.contentDocument); }
+    function presTick(d, scr) {
+        if (!d) { const pf = v8.preview && document.getElementById('v8-prev'); if (pf && pf.contentDocument) presTick(pf.contentDocument, v8.tool); }
         const doc = d || presDoc(); if (!doc || v8.hidden) return;
         doc.querySelectorAll('.clk').forEach(e => { e.textContent = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false }); });
-        if (v8.screen === 'timer') {
+        const sc = scr || v8.screen;
+        if (sc === 'timer') {
             const T = v8.timer, left = tLeft(), num = doc.getElementById('tnum'), ring = doc.getElementById('tring'), al = doc.getElementById('talert');
             if (num) num.textContent = fmt(left);
             if (ring) { ring.setAttribute('stroke-dashoffset', String(553 * (1 - (T.total ? left / T.total : 0)))); ring.setAttribute('stroke', left <= 60 ? '#C9A227' : '#2E7D55'); }
             if (al) al.innerHTML = left <= 0 && !T.running ? '<span class="alert">🔔 หมดเวลา</span>' : left <= 60 ? '<span class="alert">เหลือเวลา 1 นาที</span>' : left <= 300 && T.total > 300 ? '<span class="alert">เหลือเวลา 5 นาที</span>' : '';
         }
-        if (v8.screen === 'meditation') { const M = v8.med, el = doc.getElementById('mnum'); if (el) el.textContent = fmt(M.running ? (M.endAt - Date.now()) / 1000 : M.left); }
+        if (sc === 'meditation') { const M = v8.med, el = doc.getElementById('mnum'); if (el) el.textContent = fmt(M.running ? (M.endAt - Date.now()) / 1000 : M.left); }
     }
+    // 18b12 fix: Preview แสดง "เครื่องมือที่เลือกอยู่" (ดูก่อนกดแสดงผลบนจอ) · เขียนกรอบใหม่เมื่อเอกสารว่าง/ถูกแทนที่ · เช็กอิน/เช็กเอาต์แสดงภาพจริง
     function previewUpdate() {
         const f = document.getElementById('v8-prev'); if (!f) return;
+        if (!f.dataset.w) { f.dataset.w = '1'; f.addEventListener('load', () => setTimeout(previewUpdate, 0)); }
         const d = f.contentDocument; if (!d) return;
         if (!d.getElementById('root')) writePresenter(d);
-        const html = v8.hidden ? '<div class="cover"><span>🌿 สักครู่นะคะ...</span></div>' : v8.screen ? (v8.screen === 'checkin' || v8.screen === 'checkout' ? '<p class="q" style="padding:40px">(ดูภาพจริงบนจอนำเสนอ — แสดงภาพรวมเช็กอิน/เช็กเอาต์)</p>' : presHtml()) : '<p class="q" style="padding:40px">ยังไม่ได้เลือกสิ่งที่จะแสดงบนจอ</p>';
-        const root = d.getElementById('root'); if (root) root.innerHTML = html;
-        if (v8.screen === 'meditation' && !v8.hidden) presHost(d);
-        presTick(d);
-        if (v8.screen === 'wordcloud' && !v8.hidden) { const a = curAct('wordcloud'), c = d.getElementById('wc'); if (a && c) drawCloud(c, (v8.res[a.id] || {}).words || [], a.shape || 'cloud', ''); }
+        const root = d.getElementById('root'); if (!root) return;
+        const t = v8.tool, lab = document.getElementById('v8-prevlab');
+        if (lab) lab.innerHTML = `👁 ตัวอย่าง: <b>${esc(TNAME[t] || '')}</b> ${v8.screen === t && !v8.hidden ? '<span class="v8-badge on">ตรงกับจอนำเสนอ</span>' : '<span class="v8-badge">ยังไม่ขึ้นจอ — กด “แสดงผลบนจอ” เมื่อพร้อม</span>'}`;
+        if (t === 'checkin' || t === 'checkout') {
+            const L = lc();
+            if (!L || !L.data || !window.v7lcPresentUpdate) { root.innerHTML = '<p class="q" style="padding:40px">กำลังโหลดข้อมูลเช็กอิน…</p>'; return; }
+            const w0 = L.win, k0 = L.presKey, s0 = v8.screen;
+            try { L.win = { closed: false, document: d }; L.presKey = ''; v8.screen = t; v7lcPresentUpdate(true); }
+            finally { L.win = w0; L.presKey = k0; v8.screen = s0; }
+            return;
+        }
+        root.innerHTML = presHtml(true, t);
+        if (t === 'meditation') presHost(d);
+        presTick(d, t);
+        if (t === 'wordcloud') { const a = curAct('wordcloud'), c = d.getElementById('wc'); if (a && c) drawCloud(c, (v8.res[a.id] || {}).words || [], a.shape || 'cloud', ''); }
     }
     window.v8Preview = function () { v8.preview = !v8.preview; renderApp(); setTimeout(previewUpdate, 50); };
     window.v8Show = function () {
@@ -749,6 +762,7 @@
     let lastLive = 0, lastRes = 0, tickTimer = null;
     window.v8Tick = function () {
         timerTick(); medTick(); presTick(); if (window.vpPresTick) vpPresTick();
+        if (v8.preview && (v8.tool === 'checkin' || v8.tool === 'checkout') && Date.now() - (v8.prevAt || 0) > 5000) { v8.prevAt = Date.now(); previewUpdate(); }
         const now = Date.now(), onLive = currentTab === 'live_class' || (lc() && lc().win && !lc().win.closed);
         if (!onLive || !currentSession || currentSession.viewAs) return;
         const s = v8.screen || v8.tool, a = curAct(s);
