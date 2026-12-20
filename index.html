@@ -287,7 +287,7 @@
             if (dirExpanded.has(sid)) dirExpanded.delete(sid); else dirExpanded.add(sid);
             renderApp();
         };
-        let calendarMonthIndex = 0; // 0 = พ.ย. 2569, 1 = ธ.ค. 2569, 2 = ม.ค. 2570, 3 = ก.พ. 2570
+        let calendarMonthIndex = null; // 0 = พ.ย. 2569, 1 = ธ.ค. 2569, 2 = ม.ค. 2570, 3 = ก.พ. 2570 · null = เปิดที่เดือนปัจจุบัน (18b8)
         let selectedCalendarDate = '';
         let attendanceSessionReflection = {};
         let calcMcuDaysInput = 0;
@@ -1266,6 +1266,12 @@
         // 4. ส่วนประกอบการแสดงผลเสริม (ปฏิทินเรียน, ดูย้อนหลัง, จัดการรหัสผ่าน, คู่มือ)
         // =========================================================================
         function renderTermCalendarWidget() {
+            if (calendarMonthIndex === null) { // 18b8: เริ่มที่เดือนปัจจุบัน (ก่อนภาคเรียน = เดือนแรก · หลังภาคเรียน = เดือนสุดท้าย)
+                const t = getTodayISO(), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7));
+                const i = TERM_CALENDAR_MONTHS.findIndex(x => x.yearCE === y && x.month === m);
+                const f = TERM_CALENDAR_MONTHS[0], cur = y * 12 + m;
+                calendarMonthIndex = i >= 0 ? i : (cur < f.yearCE * 12 + f.month ? 0 : TERM_CALENDAR_MONTHS.length - 1);
+            }
             const mObj = TERM_CALENDAR_MONTHS[calendarMonthIndex] || TERM_CALENDAR_MONTHS[0];
             const firstDay = new Date(mObj.yearCE, mObj.month - 1, 1).getDay();
             const daysInMonth = new Date(mObj.yearCE, mObj.month, 0).getDate();
