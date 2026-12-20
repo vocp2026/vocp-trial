@@ -423,6 +423,7 @@
                 <label>เสียงนำปฏิบัติ<select onchange="v8MedVoice(this.value)"><option value="">— ไม่มี —</option>${opt(c.voices, M.voice)}</select></label>
                 <label>เวลาภาวนา<select onchange="v8.med.mins = Number(this.value); v8.med.left = v8.med.mins * 60; v8PresMed()">${[3, 5, 10, 15, 20, 30, 45, 60].map(m => `<option value="${m}" ${M.mins === m ? 'selected' : ''}>${m} นาที</option>`).join('')}</select></label>
             </div>
+            ${voiceHtml(c)}
             <div class="v8-ctl">${M.running ? '<button type="button" onclick="v8MedPause()">⏸ หยุดพัก</button>' : `<button type="button" class="v8-pri" onclick="v8MedStart()">🔔 ${M.left < M.mins * 60 && M.left > 0 ? 'ทำต่อ' : 'เริ่มภาวนา (ตีระฆัง)'}</button>`}<button type="button" onclick="v8MedStop()">⏹ จบการภาวนา</button><button type="button" onclick="v8MedBell()">🔔 ตีระฆัง 1 ครั้ง</button></div>
             <p class="v8-big" id="v8-mleft">${fmt(M.running ? (M.endAt - Date.now()) / 1000 : M.left)}</p>
             ${b ? `<div class="v8-form v8-2"><label>หนังสือ<select onchange="v8.med.book = this.value; v8.med.page = 1; v8.med.view = 'book'; v8RepaintTool(); v8PresMed()">${opt(c.books, M.book)}</select></label>
@@ -442,8 +443,56 @@
         presUpdate(true); medPreload();
     };
     const src = u => (typeof prAudioSrc === 'function' ? prAudioSrc(u) : u);
-    window.v8MedAmb = function (id) { v8.med.ambient = id; if (medAudio) { medAudio.pause(); medAudio = null; } const a = prc().ambients.find(x => x.id === id); if (a && v8.med.running) { medAudio = new Audio(src(a.url)); medAudio.loop = true; medAudio.volume = 0.5; medAudio.play().catch(() => { }); } };
-    window.v8MedVoice = function (id) { v8.med.voice = id; if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; } };
+    // 18b11: โหลดเสียงผ่านตัวโหลดของห้องสวดมนต์ (ไฟล์ Google Drive ต้องดึงผ่านเซิร์ฟเวอร์ · เก็บแคชไว้ในเครื่อง) — เดิมใช้ลิงก์ Drive ตรงจึงเล่นไม่ได้
+    const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/); return m ? m[1] : ''; };
+    const isYt = u => typeof prIsYouTube === 'function' ? prIsYouTube(u) : /youtu\.?be/.test(String(u || ''));
+    function loadAudio(url, onProg) { return typeof prMediaLoad === 'function' ? prMediaLoad(url, onProg) : Promise.resolve(src(url)); }
+    const VS = { st: '', pct: 0, err: '', yt: '', vol: 80 };
+    function vstText() { return VS.st === 'loading' ? `กำลังโหลดเสียง… ${VS.pct || 0}%` : VS.st === 'playing' ? '🔊 กำลังเล่นเสียงนำปฏิบัติ' : VS.st === 'paused' ? 'หยุดเสียงชั่วคราว' : VS.st === 'error' ? '⚠️ ' + VS.err : VS.st === 'yt' ? '▶ เล่นในกรอบ YouTube มุมซ้ายล่างของจอ (ถ้าไม่เริ่มเอง กด ▶ ในกรอบ)' : ''; }
+    function vstPaint() { const el = document.getElementById('v8-vst'); if (el) el.textContent = vstText(); }
+    function voiceHtml(c) {
+        const v = c.voices.find(x => x.id === v8.med.voice);
+        if (!c.voices.length) return '';
+        const on = VS.st === 'playing' || VS.st === 'loading' || VS.st === 'yt';
+        return `<div class="v8-voice" role="group" aria-label="เสียงนำปฏิบัติ"><b>🎧 เสียงนำปฏิบัติ</b>
+            <div class="v8-ctl">${on ? '<button type="button" onclick="v8VoiceStop()">⏹ หยุดเสียงนำ</button>' : `<button type="button" class="v8-pri" onclick="v8VoicePlay()" ${v ? '' : 'disabled'}>▶ ${VS.st === 'paused' ? 'เล่นต่อ' : 'ฟังเสียงนำปฏิบัติ'}</button>`}${VS.st === 'playing' ? '<button type="button" onclick="v8VoicePause()">⏸ พัก</button>' : ''}
+            ${v && !isYt(v.url) ? `<label class="v8-vol">ระดับเสียง <input type="range" min="0" max="100" value="${VS.vol}" oninput="v8VoiceVol(this.value)" aria-label="ระดับเสียงนำปฏิบัติ"></label>` : ''}</div>
+            <span class="v8-vst" id="v8-vst" aria-live="polite">${esc(v ? vstText() : 'เลือกเสียงนำปฏิบัติจากช่องด้านบนก่อน')}</span>
+            <p class="lc-foot">เสียงเล่นจากเครื่องผู้สอน • ถ้าต้องการให้ผู้เรียนใน Zoom ได้ยิน ให้ติ๊ก “Share sound / แชร์เสียง” ตอนแชร์หน้าจอ</p></div>`;
+    }
+    // YouTube เล่นในกรอบลอยมุมจอ (ไม่หยุดเมื่อสลับเครื่องมือหรือเปลี่ยนหน้า)
+    function ytDock(id) {
+        let d = document.getElementById('v8-ytdock');
+        if (!id) { if (d) d.remove(); return; }
+        if (!d) { d = document.createElement('div'); d.id = 'v8-ytdock'; d.className = 'v8-ytdock'; document.body.appendChild(d); }
+        if (d.dataset.id === id) return;
+        d.dataset.id = id;
+        d.innerHTML = `<div class="v8-ytbar"><b>🎧 เสียงนำปฏิบัติ</b><button type="button" onclick="v8VoiceStop()" aria-label="ปิดเสียงนำปฏิบัติ">✕ ปิด</button></div><iframe src="https://www.youtube-nocookie.com/embed/${esc(id)}?autoplay=1&rel=0" title="เสียงนำปฏิบัติ (YouTube)" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    }
+    window.v8VoicePlay = function () {
+        const v = prc().voices.find(x => x.id === v8.med.voice); if (!v || !v.url) return showToast('เลือกเสียงนำปฏิบัติก่อน', 'error');
+        audioUnlock();
+        if (isYt(v.url)) { const id = ytId(v.url); if (!id) { window.open(v.url, '_blank', 'noopener'); return; } VS.yt = id; VS.st = 'yt'; ytDock(id); repaint(); return; }
+        if (voiceAudio && voiceAudio._url === v.url) { voiceAudio.play().then(() => { VS.st = 'playing'; repaint(); }).catch(e => { VS.st = 'error'; VS.err = 'เล่นเสียงไม่ได้ — ลองกดอีกครั้ง'; repaint(); }); return; }
+        if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; }
+        VS.st = 'loading'; VS.pct = 0; VS.yt = ''; repaint();
+        const want = v.url;
+        loadAudio(v.url, r => { VS.pct = r.pct || 0; vstPaint(); }).then(s => {
+            if (VS.st !== 'loading' || (prc().voices.find(x => x.id === v8.med.voice) || {}).url !== want) return;
+            const a = new Audio(s); a._url = want; a.volume = VS.vol / 100; voiceAudio = a;
+            a.onended = () => { VS.st = ''; repaint(); };
+            return a.play().then(() => { VS.st = 'playing'; repaint(); });
+        }).catch(e => { VS.st = 'error'; VS.err = (e && e.message) || 'เล่นเสียงไม่ได้'; repaint(); });
+    };
+    window.v8VoicePause = function () { if (voiceAudio) voiceAudio.pause(); VS.st = 'paused'; repaint(); };
+    window.v8VoiceStop = function () { if (voiceAudio) { voiceAudio.pause(); voiceAudio.currentTime = 0; } VS.st = ''; VS.yt = ''; ytDock(''); repaint(); };
+    window.v8VoiceVol = function (x) { VS.vol = Math.max(0, Math.min(100, Number(x) || 0)); if (voiceAudio) voiceAudio.volume = VS.vol / 100; };
+    window.v8MedAmb = function (id) {
+        v8.med.ambient = id; if (medAudio) { medAudio.pause(); medAudio = null; }
+        const a = prc().ambients.find(x => x.id === id); if (!a || !a.url || !v8.med.running || isYt(a.url)) return;
+        loadAudio(a.url).then(s => { if (v8.med.ambient !== id || !v8.med.running) return; medAudio = new Audio(s); medAudio.loop = true; medAudio.volume = 0.5; return medAudio.play(); }).catch(() => showToast('เล่นเสียงบรรยากาศไม่ได้', 'error'));
+    };
+    window.v8MedVoice = function (id) { v8.med.voice = id; if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; } VS.st = ''; VS.yt = ''; ytDock(''); repaint(); };
     window.v8MedBell = function () { audioUnlock(); bell(); };
     window.v8MedStart = function () {
         const M = v8.med, c = prc(); audioUnlock();
@@ -452,11 +501,11 @@
         const n = (c.bell && c.bell.startCount) || 3, gap = ((c.bell && c.bell.gapSec) || 5) * 1000;
         for (let i = 0; i < n; i++) setTimeout(bell, i * gap);
         v8MedAmb(M.ambient);
-        const v = c.voices.find(x => x.id === M.voice); if (v && v.url && /^https?:|^prayer\//.test(v.url) && !/youtu/.test(v.url)) { voiceAudio = new Audio(src(v.url)); voiceAudio.play().catch(() => showToast('เล่นเสียงนำไม่ได้ — เปิดจากห้องสวดมนต์เต็มรูปแบบแทน', 'error')); }
+        if (M.voice && VS.st !== 'playing' && VS.st !== 'yt') v8VoicePlay();
         repaint(); presUpdate(true);
     };
-    window.v8MedPause = function () { const M = v8.med; M.left = Math.max(0, (M.endAt - Date.now()) / 1000); M.running = false; if (medAudio) medAudio.pause(); if (voiceAudio) voiceAudio.pause(); repaint(); presUpdate(true); };
-    window.v8MedStop = function () { const M = v8.med; M.running = false; M.left = M.mins * 60; if (medAudio) { medAudio.pause(); medAudio = null; } if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; } repaint(); presUpdate(true); };
+    window.v8MedPause = function () { const M = v8.med; M.left = Math.max(0, (M.endAt - Date.now()) / 1000); M.running = false; if (medAudio) medAudio.pause(); if (voiceAudio && VS.st === 'playing') { voiceAudio.pause(); VS.st = 'paused'; } repaint(); presUpdate(true); };
+    window.v8MedStop = function () { const M = v8.med; M.running = false; M.left = M.mins * 60; if (medAudio) { medAudio.pause(); medAudio = null; } if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; } VS.st = ''; VS.yt = ''; ytDock(''); repaint(); presUpdate(true); };
     function medTick() {
         const M = v8.med; if (!M.running) return;
         const left = (M.endAt - Date.now()) / 1000;

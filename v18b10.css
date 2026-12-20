@@ -140,3 +140,13 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .v8-ckn { margin: .4rem 0; padding: .55rem .8rem; border-radius: .8rem; background: #F3F8F4; border: 1px solid #D5E7DA; font-size: .95rem; }
 .v8-ckn b { font-size: 1.15rem; color: #1F5A3A; } .v8-ckn small { color: #6B7A72; }
 .v8-pg input { width: 4.2rem; padding: .25rem .4rem; border: 1px solid #D9CFA8; border-radius: .5rem; text-align: center; }
+/* 18b11: เสียงนำปฏิบัติใน Live Classroom */
+.v8-voice { display: grid; gap: .45rem; margin: .6rem 0; padding: .7rem .9rem; border-radius: .9rem; background: #F6F1E2; border: 1px solid #E6D9A8; min-width: 0; }
+.v8-voice > b { color: #1F5A3A; } .v8-vst { color: #4D6455; font-size: .9rem; }
+.v8-vol { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; } .v8-vol input { width: 8rem; accent-color: #2E7D55; }
+.v8-yt { width: 100%; max-width: 480px; aspect-ratio: 16/9; border: 0; border-radius: .7rem; background: #000; }
+.v8-ytdock { position: fixed; left: 12px; bottom: 12px; z-index: 9990; width: min(340px, calc(100vw - 24px)); background: #fffaf0; border: 1px solid #E6D9A8; border-radius: .9rem; box-shadow: 0 8px 26px #0003; overflow: hidden; }
+.v8-ytbar { display: flex; justify-content: space-between; align-items: center; padding: .35rem .6rem; font-size: .85rem; color: #1F5A3A; }
+.v8-ytbar button { padding: .15rem .55rem; border-radius: .5rem; background: #EFE9D6; }
+.v8-ytdock iframe { display: block; width: 100%; aspect-ratio: 16/9; border: 0; background: #000; }
+.v8-form > label { min-width: 0; } .v8-form select, .v8-form input:not([type=checkbox]):not([type=radio]) { max-width: 100%; min-width: 0; box-sizing: border-box; }
