@@ -3,11 +3,13 @@
  * - Admin: เมนู "ข้อมูลระบบ" (Frontend/Backend/ความเข้ากันได้/Version History)
  * - ตรวจไฟล์เก่าใน Cache: เทียบกับ version.json (ขอครั้งเดียวต่อการเปิดหน้า · ไม่เรียก Apps Script)
  */
-window.VOCP_BUILD = { version: '18b9', date: '2026-12-20', time: '13:30', backend: '2026-12-20b9' };
+window.VOCP_BUILD = { version: '18b10', date: '2026-12-20', time: '20:11', backend: '2026-12-20b10' };
 
 /* ประวัติเวอร์ชัน (ล่าสุด → เก่าสุด) · env: real = ระบบจริง, trial = ระบบทดลอง
  * หลักฐาน: git commit ใน repo vocp-groups / รายการ Deploy ของ Apps Script · รายการที่ไม่มีหลักฐานชัดระบุไว้ใน note */
 window.VOCP_HISTORY = [
+    { v: '18b10', env: 'trial', at: '2026-12-20 20:11', by: 'Claude Code ตามคำสั่งพัฒนาระบบชุดที่ 3 (Login · Version · การแจ้งเตือน)', backend: '2026-12-20b10', deploy: 'Apps Script ระบบทดลอง (URL เดิม)',
+      backup: 'git tag backup-18b9-trial-final', added: ['หน้า Login: Version และวันที่อัปเดตในกรอบสีเขียว · ไม่มี Footer/ป้ายลอย', 'เมนูข่าวสารและการอัปเดตระบบ · เกี่ยวกับระบบ', 'จัดการเวอร์ชันและประกาศระบบ (Admin)', 'Popup มีอะไรใหม่ + กดรับทราบรายบุคคล', 'Dashboard การรับทราบประกาศ', 'เสนอแนะการใช้งานระบบ (แนบภาพหน้าจอได้)'], rollback: '18b9' },
     { v: '18b9', env: 'trial', at: '2026-12-20 13:30', by: 'Claude Code ตามคำสั่งพัฒนาระบบชุดที่ 2 (ห้องสวดมนต์และภาวนา)', backend: '2026-12-20b9', deploy: 'Apps Script ระบบทดลอง (URL เดิม)',
       backup: 'git tag backup-18b8-trial-final', added: ['หนังสือสวดมนต์หน้าคู่/หน้าเดียว + ซูม 100–300% + Pinch/Trackpad', 'โหมดนำสวดมนต์สำหรับแชร์ Zoom', 'หน้าภาวนา 2 คอลัมน์ (65/35)', 'นาฬิกาโปร่งแสง เลือกขนาด/ตำแหน่ง/ซ่อนได้', 'แก้เสียงนำปฏิบัติจาก Google Drive (เล่นผ่าน Apps Script) + ทดลองฟัง/ความยาว/สถานะ', 'ใช้เวลาตามความยาวเสียงนำ', 'เสียงบรรยากาศวนแบบ Crossfade ไม่สะดุด', 'ประเภทการปฏิบัติ 5 แบบ', 'เช็กใจก่อน/หลังภาวนา', 'ส่งข้อมูลเข้าแบบบันทึกปฏิบัติธรรมประจำวัน (ส่วนที่ 3)'], rollback: '18b8' },
     { v: '18b8', env: 'trial', at: '2026-12-20 02:00', by: 'Claude Code ตามคำสั่งเพิ่มเติมชุดที่ 1 (Live Classroom Interactive)', backend: '2026-12-20b8', deploy: 'Apps Script ระบบทดลอง (URL เดิม)',

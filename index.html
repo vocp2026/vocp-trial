@@ -122,6 +122,7 @@
     <link rel="stylesheet" href="prayer.css?v=20261220b9b">
     <link rel="stylesheet" href="v18b7.css?v=20261220b8b">
     <link rel="stylesheet" href="v18b8.css?v=20261220b8e">
+    <link rel="stylesheet" href="v18b10.css?v=20261220b10">
 </head>
 <body class="min-h-screen bg-cream-50 text-earth-800 antialiased selection:bg-sage-100 selection:text-sage-800">
 
@@ -146,13 +147,13 @@
 
     <!-- ต้นไม้แห่งการรับฟัง: ระบบฝึกให้การปรึกษา (เอกสาร 14/12/2569) -->
     <script src="counsel.js?v=20261220b7"></script>
-    <script src="dash.js?v=20261220b8c"></script>
+    <script src="dash.js?v=20261220b10"></script>
     <script src="social.js?v=20261220b8c"></script>
     <script src="teachlog.js?v=20261215b"></script>
     <script src="auth.js?v=20261218b3"></script>
     <script src="mindful.js?v=20261220b8b"></script>
     <script src="zoom.js?v=20261218b3c"></script>
-    <script src="version.js?v=20261220b9"></script>
+    <script src="version.js?v=20261220b10"></script>
     <script src="viewas.js?v=20261218a"></script>
     <script src="admin18.js?v=20261218a"></script>
     <script src="online.js?v=20261217a"></script>
@@ -160,6 +161,7 @@
     <script src="prayer.js?v=20261220b9c"></script>
     <script src="v18b7.js?v=20261220b8e"></script>
     <script src="v18b8.js?v=20261220b8"></script>
+    <script src="v18b10.js?v=20261220b10"></script>
     <script>
         // =========================================================================
         // 1. ค่าคงที่และโครงสร้างข้อมูลตั้งต้น (ป.จว. รุ่นที่ 1 - ภาคเรียนที่ 1/2569)
@@ -435,7 +437,7 @@
         let lastDataVer = ''; // 18a: เลขรุ่นข้อมูลจากเซิร์ฟเวอร์ — รีเฟรชอัตโนมัติไม่ต้องโหลดใหม่ถ้าไม่มีอะไรเปลี่ยน
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-20b9';
+        const REQUIRED_SERVER_VERSION = '2026-12-20b10';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';
@@ -5067,6 +5069,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                         <h1 class="vl-name">${VOCP_BRAND.name}</h1>
                         <p class="vl-tag">${VOCP_BRAND.tagline}</p>
                         <div class="vl-batch">${escapeHTML(vocpBatch())}</div>
+                        ${typeof v10LoginMeta === 'function' ? v10LoginMeta() : ''}
                     </div>
                     <div class="vl-card">
                     <div class="vl-roles" role="group" aria-label="เลือกบทบาท">
@@ -5169,6 +5172,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
             if (typeof rcNavItems === 'function') rcNavItems(role, navItems); // 18a: ศูนย์ตรวจงาน (Super Admin)
             if (typeof prNavItems === 'function') prNavItems(role, navItems); // 18b6: ห้องสวดมนต์และภาวนา (ทุกบทบาท)
             if (typeof v7NavItems === 'function') v7NavItems(role, navItems); // 18b7: ห้องเรียนสด · ฝากใจ · สลับมุมมอง
+            if (typeof v10NavItems === 'function') v10NavItems(role, navItems); // 18b10: จัดการเวอร์ชันและประกาศ · รับเรื่องเสนอแนะ (Admin)
             // 18b7: เมนูนักศึกษาเรียงตายตัว 1–8 (ตรงกันทุกอุปกรณ์ · ไม่เปลี่ยนตามสิทธิ์พิเศษ) · สังฆมิตตาเป็นเมนูพิเศษไม่มีหมายเลข
             if (role === 'student') {
                 const ORDER = ['attendance', 'overview', 'materials', 'homework', 'prayer', 'practice_retreat', 'counseling_log', 'students'];
@@ -5178,7 +5182,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 const extra = navItems.filter(x => !ORDER.includes(x.id)).map(x => Object.assign({}, x, { special: true }));
                 navItems.splice(0, navItems.length, ...fixed, ...extra);
             }
-            if (currentTab !== 'replays' && !navItems.some(item => item.id === currentTab)) {
+            if (currentTab !== 'replays' && !navItems.some(item => item.id === currentTab) && !(typeof v10TabRender === 'function' && v10TabRender(currentTab))) {
                 currentTab = 'overview';
             }
 
@@ -5583,6 +5587,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 tabContent = renderMaterialsTab();
             } else if (currentTab === 'sangha' && role === 'student' && currentSession.sangha) {
                 tabContent = renderSanghaTab();
+            } else if (typeof v10TabRender === 'function' && v10TabRender(currentTab)) {
+                tabContent = v10TabRender(currentTab)();
             } else if (typeof v7TabRender === 'function' && v7TabRender(currentTab)) {
                 tabContent = v7TabRender(currentTab)();
             } else if (currentTab === 'prayer' && typeof prRender === 'function') {
@@ -5760,6 +5766,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 try { selStart = active.selectionStart; selEnd = active.selectionEnd; } catch (_) {}
                 root.innerHTML = currentSession ? renderWorkspace() : renderLoginScreen();
                 if (typeof vvRenderFooter === 'function') vvRenderFooter(); // 18b3: Footer เวอร์ชันทุกหน้า
+                document.body.classList.toggle('vl-login', !currentSession); // 18b10: หน้า Login ไม่มี Footer และป้ายลอย
+                if (typeof v10AfterRender === 'function') v10AfterRender(); // 18b10: Popup มีอะไรใหม่
                 if (focusId) {
                     const el = document.getElementById(focusId);
                     if (el) {
