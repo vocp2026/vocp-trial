@@ -651,9 +651,9 @@ function prReadHtml() {
                 <button type="button" class="pr-btn pr-bs" aria-label="ย่อ" onclick="prZoom(-.25)">−</button>
                 <button type="button" class="pr-btn pr-bs pr-zl" id="pr-zl" onclick="prZoomSet(1)" title="กลับ 100%">${Math.round(prZoomV() * 100)}%</button>
                 <button type="button" class="pr-btn pr-bs" aria-label="ขยาย" onclick="prZoom(.25)">＋</button>
-                <button type="button" class="pr-btn pr-bs" id="pr-fit" onclick="prP().wide=!prP().wide;prP().zoom=1;prSave();prSize()">${p.wide ? 'พอดีหน้า' : '↔ เต็มความกว้าง'}</button>
-                <button type="button" class="pr-btn pr-bs" id="pr-full" onclick="prBookFull(false)">⛶ เต็มจอ</button>
-                <button type="button" class="pr-btn pr-bs pr-leadbtn" onclick="prBookFull(true)" title="สำหรับแชร์หน้าจอใน Zoom">🎙️ โหมดนำสวดมนต์</button>
+                <button type="button" class="pr-btn pr-bs" id="pr-fit" onclick="prP().wide=!prP().wide;prP().zoom=1;prSave();prSize()" title="เต็มความกว้าง / พอดีหน้า">↔<span class="pr-bt-txt"> ${p.wide ? 'พอดีหน้า' : 'เต็มความกว้าง'}</span></button>
+                <button type="button" class="pr-btn pr-bs" id="pr-full" onclick="prBookFull(false)" title="เต็มจอ">⛶<span class="pr-bt-txt"> เต็มจอ</span></button>
+                <button type="button" class="pr-btn pr-bs pr-leadbtn" onclick="prBookFull(true)" title="โหมดนำสวดมนต์ (สำหรับแชร์หน้าจอใน Zoom)">🎙️<span class="pr-bt-txt"> โหมดนำสวดมนต์</span></button>
                 <button type="button" class="pr-btn pr-bs pr-exitbtn" onclick="prBookExit()">✕ ออก</button>
             </div>
         </div>
@@ -714,12 +714,13 @@ window.prSize = function () {
     const per = box.classList.contains('two') ? 2 : 1, z = prZoomV();
     const top = desk.getBoundingClientRect().top;
     const h = full ? window.innerHeight - 8 : Math.max(380, window.innerHeight - Math.max(60, top) - 14);
-    const fitW = Math.min((desk.clientWidth - 10) / per, (h - 8) * 0.7068);
+    // มือถือแนวตั้ง (หน้าเดียว จอแคบ): พอดีความกว้างจอ อ่านง่ายกว่า · จอกว้าง: พอดีความสูง
+    const fitW = per === 1 && desk.clientWidth < 600 && !full ? desk.clientWidth - 10 : Math.min((desk.clientWidth - 10) / per, (h - 8) * 0.7068);
     const w = (p.wide ? (desk.clientWidth - 10) / per : fitW) * z;
     imgs.forEach(img => { img.style.width = Math.floor(w) + 'px'; });
     desk.classList.toggle('zoomed', z > 1 || !!p.wide);
     const zl = document.getElementById('pr-zl'); if (zl) zl.textContent = Math.round(z * 100) + '%';
-    const fit = document.getElementById('pr-fit'); if (fit) fit.textContent = p.wide ? 'พอดีหน้า' : '↔ เต็มความกว้าง';
+    const fit = document.querySelector('#pr-fit .pr-bt-txt'); if (fit) fit.textContent = ' ' + (p.wide ? 'พอดีหน้า' : 'เต็มความกว้าง');
 };
 /* เต็มจอ / โหมดนำสวดมนต์: ซ่อนเมนูและสิ่งรบกวน · ใช้ได้แม้เบราว์เซอร์ไม่รองรับ Fullscreen API (iPhone) */
 let prBookIdle = 0;

@@ -286,3 +286,11 @@ body.pr-book-open { overflow: hidden; }
     .pr-bar .pr-seg .pr-bs { padding: .1rem .4rem; }
     .pr-cmp-g { grid-template-columns: 1fr; }
 }
+@media (max-width: 600px) {
+    .pr-bt-txt { display: none; }
+    .pr-bar .pr-seg[aria-label="รูปแบบหน้า"], .pr-bar .pr-seg[aria-label="รูปแบบหน้า"] + .pr-sep { display: none; }
+    .pr-bar { gap: .2rem; } .pr-bar .pr-sep { display: none; }
+    .pr-short { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; padding-bottom: 2px; }
+    .pr-short > * { flex: none; }
+    .pr-desk { min-height: 300px; }
+}
