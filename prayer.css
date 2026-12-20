@@ -298,3 +298,11 @@ body.pr-book-open { overflow: hidden; }
 .pr-fsonly { display: none; }
 .pr-full .pr-fsonly { display: inline-block; max-width: 15rem; }
 .pr-full .pr-pg input { width: 3.6rem; font-size: 1em; }
+/* 18b12: เพื่อนร่วมภาวนา */
+.pr-mscene.vp-pres-host .pr-stage { padding-bottom: 60px; }
+.pr-mscene .vpp-bar { left: 12px; transform: none; max-width: calc(100% - 150px); }
+.pr-focus.vp-pres-host .pr-focus-in { padding-bottom: 140px; }
+.pr-liveroom { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 0 0 .7rem; padding: .6rem .9rem; border-radius: .9rem; background: #EAF3EA; border: 1px solid #CFE3D6; color: #1F5A3A; font-weight: 600; }
+.pr-presanon { margin: 0 0 .6rem; }
+.pr-mscene.vp-pres-host .pr-stage[class*="pos-t"] { top: 50px; }
+.pr-mscene.vp-pres-host .pr-stage[class*="pos-b"] { bottom: 100px; }

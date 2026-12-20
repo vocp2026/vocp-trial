@@ -872,7 +872,9 @@ function prMedHtml() {
     if (pm.phase === 'done' && pm.result) return prDoneHtml();
     const voice = prItem('voice'), amb = prItem('ambient'), mins = prMins(), vlen = prVoiceLenSec();
     const brand = s.headLines.map((t, i) => i === 0 ? `<strong>${esc(t)}</strong>` : `<span>${esc(t)}</span>`).join(' · ');
+    const lr = prPresRoom() !== 'prayer' && typeof vpPresData === 'function' ? (vpPresData() || {}).meta : null;
     return `<section class="pr-med2">
+        ${prPresRoom() !== 'prayer' ? `<div class="pr-liveroom" role="status">🪷 กำลังภาวนาร่วมกับห้องเรียน${lr && lr.title ? ' · ' + esc(lr.title) : ''} <button type="button" class="pr-btn pr-bs" onclick="prPresLeaveLive()">กลับห้องภาวนาทั่วไป</button></div>` : ''}
         <div class="pr-mgrid">
             <div class="pr-mleft">
                 <div class="pr-mscene" style="${prSceneStyle(sc, 'focus')}">
@@ -883,6 +885,7 @@ function prMedHtml() {
             </div>
             <div class="pr-mright">
                 <div class="pr-ctl pr-ctl-top" data-pr-ctl="main">${prCtlHtml(false)}</div>
+                <label class="pr-sw pr-presanon"><input type="checkbox" id="pr-presanon" ${p.presAnon ? 'checked' : ''} onchange="prP().presAnon=this.checked;prSave()"><span class="pr-sw-ui" aria-hidden="true"></span><span>🙈 ไม่เปิดเผยตัวตน <small class="pr-muted">· นับจำนวน ไม่แสดงชื่อ/รูป</small></span></label>
                 <div class="pr-card">
                     <div class="pr-lbl">ประเภทการปฏิบัติ</div>
                     ${prActsHtml()}
@@ -1058,6 +1061,7 @@ window.prFocus = function () {
         <div class="pr-ctl" data-pr-ctl="focus">${prCtlHtml(true)}</div>
         <div class="pr-row pr-focus-opts">${prToggle('hideTime', 'ซ่อนตัวเลขเวลา')}</div></div>`;
     prFocusOn = true; document.body.classList.add('pr-focus-open');
+    prPresMount(el, true);
     try { if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => { }); } catch (e) { }
     prUpdate(true);
 };
@@ -1074,8 +1078,22 @@ function prAfter() {
     if (typeof currentTab === 'undefined' || currentTab !== 'prayer') return;
     prUpdate(true);
     if (prP().sub !== 'med') prPaint(0);
-    else { prPrefetch(); prClockApply(); }
+    else { prPrefetch(); prClockApply(); prPresMount(document.querySelector('.pr-mscene'), false); }
 }
+/* 18b12: เพื่อนร่วมภาวนา — ห้องทั่วไป 'prayer' หรือห้องภาวนาของคาบใน Live Classroom (เข้าจากการ์ดหน้าภาพรวม) */
+function prPresRoom() { try { return sessionStorage.getItem('vpPresRoom') || 'prayer'; } catch (e) { return 'prayer'; } }
+function prPresMount(el, focus) {
+    if (!el || typeof vpPresMount !== 'function' || !currentSession || currentSession.viewAs) return;
+    const room = prPresRoom();
+    vpPresJoin(room, {
+        getSt: d => (['prep', 'run', 'paused', 'ending'].indexOf(pm.phase) >= 0 || (room !== 'prayer' && d && d.meta && d.meta.running)) ? 'med' : 'online',
+        getAnon: () => !!prP().presAnon,
+        setAnon: v => { prP().presAnon = !!v; prSave(); const c = document.getElementById('pr-presanon'); if (c) c.checked = !!v; },
+        onClosed: () => { try { sessionStorage.removeItem('vpPresRoom'); } catch (e) { } showToast('กิจกรรมภาวนาในห้องเรียนจบแล้ว — กลับสู่ห้องภาวนาทั่วไป'); if (currentTab === 'prayer') renderApp(); }
+    });
+    vpPresMount(el, { reserve: focus ? 0 : 140, isRunning: () => pm.phase === 'run', onFull: focus ? () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); else prExitFocus(); } : () => prFocus() });
+}
+window.prPresLeaveLive = function () { try { sessionStorage.removeItem('vpPresRoom'); } catch (e) { } renderApp(); };
 
 /* ───────── การ์ดบน Dashboard ───────── */
 window.prDashCard = function () {

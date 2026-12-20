@@ -150,3 +150,6 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .v8-ytbar button { padding: .15rem .55rem; border-radius: .5rem; background: #EFE9D6; }
 .v8-ytdock iframe { display: block; width: 100%; aspect-ratio: 16/9; border: 0; background: #000; }
 .v8-form > label { min-width: 0; } .v8-form select, .v8-form input:not([type=checkbox]):not([type=radio]) { max-width: 100%; min-width: 0; box-sizing: border-box; }
+/* 18b12: เพื่อนร่วมภาวนาในแผงเครื่องมือ */
+.v8-prs { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin: .3rem 0 .6rem; }
+.v8-prs small { color: #6B7A72; flex: 1 1 18rem; }

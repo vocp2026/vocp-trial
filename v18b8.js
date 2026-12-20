@@ -415,7 +415,8 @@
         if (!M.book && c.books[0]) { M.book = c.books[0].id; M.page = ((c.books[0].shortcuts || [])[0] || {}).page || 1; }
         const b = c.books.find(x => x.id === M.book);
         const opt = (list, cur) => list.map(x => `<option value="${esc(x.id)}" ${x.id === cur ? 'selected' : ''}>${esc(x.title)}</option>`).join('');
-        return `<h3>🪷 นำภาวนาร่วมกัน</h3><p class="lc-foot">ใช้หนังสือ เสียง ภาพ และระฆังจากห้องสวดมนต์และภาวนาเดิม • ไม่บันทึกชั่วโมงปฏิบัติธรรมรายบุคคลจากการเปิดนำภาวนา</p>
+        setTimeout(presLive, 0);
+        return `<h3>🪷 นำภาวนาร่วมกัน</h3><div class="v8-prs"><span id="v8-prs"></span><small>นักศึกษาเข้าร่วมได้จากการ์ด “ภาวนาร่วมกันในห้องเรียน” ในหน้าภาพรวม (ไม่ต้องเปิดกล้อง/ไมค์) · รูปและชื่อเล่นแสดงบนจอนำเสนอ ผู้เลือกไม่เปิดเผยตัวตนนับรวมแต่ไม่แสดง</small></div><p class="lc-foot">ใช้หนังสือ เสียง ภาพ และระฆังจากห้องสวดมนต์และภาวนาเดิม • ไม่บันทึกชั่วโมงปฏิบัติธรรมรายบุคคลจากการเปิดนำภาวนา</p>
             <div class="v8-ctl"><button type="button" class="${M.view === 'scene' ? 'v8-pri' : ''}" onclick="v8MedView('scene')">🌄 ภาพธรรมชาติ + เวลาภาวนา</button><button type="button" class="${M.view === 'book' ? 'v8-pri' : ''}" onclick="v8MedView('book')">📖 หนังสือสวดมนต์</button><button type="button" onclick="vpNav('prayer')">เปิดห้องสวดมนต์เต็มรูปแบบ</button></div>
             <div class="v8-form v8-2">
                 <label>ภาพธรรมชาติ<select onchange="v8.med.scene = this.value; v8PresMed()">${opt(c.scenes, M.scene)}</select></label>
@@ -433,6 +434,17 @@
     // 18b11: เปลี่ยนหน้า/บท/ภาพขณะนำภาวนา → จอนำเสนอเปลี่ยนตามทันที (เดิมเปลี่ยนเฉพาะเมื่อกด "แสดงผลบนจอ" ก่อน)
     const medOnAir = () => { if (v8.screen !== 'meditation') { v8.screen = 'meditation'; v8.hidden = false; return true; } return false; };
     function medPreload() { const M = v8.med, b = prc().books.find(x => x.id === M.book); if (!b || M.view !== 'book') return; [M.page + 1, M.page + 2].forEach(k => { if (k <= (b.count || 0)) { const i = new Image(); i.src = new URL(b.base + 'p' + String(k).padStart(3, '0') + '.' + (b.ext || 'png'), location.href).href; } }); }
+    // 18b12: เพื่อนร่วมภาวนา — ห้อง live:<คาบ> เปิดเมื่อผู้สอนอยู่ที่เครื่องมือภาวนา/จอแสดงการภาวนา
+    function presLive() {
+        if (typeof vpPresJoin !== 'function' || !lc() || !lc().sesId || currentSession.viewAs) return;
+        vpPresJoin('live:' + lc().sesId, { getSt: () => v8.med.running ? 'med' : 'online', running: () => !!v8.med.running, getAnon: () => false });
+        const el = document.getElementById('v8-prs'); if (el) vpPresMount(el, { mini: true });
+    }
+    function presHost(doc) {
+        const m = doc && doc.querySelector('.med'); if (!m || typeof vpPresMount !== 'function') return;
+        presLive();
+        vpPresMount(m, { isRunning: () => !!v8.med.running });
+    }
     window.v8PresMed = () => { const ch = medOnAir(); presUpdate(true); if (ch) renderApp(); };
     window.v8MedView = function (v) { v8.med.view = v; medOnAir(); repaint(); presUpdate(true); renderApp(); medPreload(); };
     window.v8MedPage = function (p) {
@@ -613,6 +625,7 @@
     .qs{display:grid;gap:18px;max-width:1300px;margin:0 auto}.qq{background:#fff;border-radius:24px;padding:20px 26px;border-left:10px solid #2E7D55;font-size:clamp(20px,2.5vw,36px);font-weight:700}.qq.pin{border-left-color:#E8C766;background:#FFFBEA}.qq small{display:block;font-size:18px;color:#6B7A72;font-weight:500;margin-top:6px}
     .notes{position:relative;min-height:70vh;background:url(__BASE__tree-day.jpg) center/contain no-repeat}.notes .nt{position:absolute;width:min(300px,24vw);padding:16px 18px;border-radius:14px;font-size:clamp(16px,1.7vw,24px);font-weight:600;box-shadow:0 6px 18px #0002;transform:rotate(var(--r));line-height:1.4}
     .med{position:fixed;inset:0;background-size:cover;background-position:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:9vh;color:#fff;text-shadow:0 2px 14px #0008}.med b{font-size:clamp(60px,12vh,140px);font-variant-numeric:tabular-nums}.med p{font-size:clamp(22px,3vh,36px);margin:6px}
+    .med.vp-pres-host{justify-content:center;padding-bottom:20vh}body.vp-has-pres .fs{display:none}
     .book{display:flex;justify-content:center;padding:8px}.book img{max-height:calc(100vh - 90px);max-width:100%;border-radius:10px;box-shadow:0 8px 30px #0003;background:#fff}
     .sum{max-width:1300px;margin:0 auto;display:grid;gap:16px}.sum .row{display:flex;gap:16px;flex-wrap:wrap}`;
     window.v8Present = function () {
@@ -677,6 +690,7 @@
             + (s === 'summary' ? JSON.stringify(v8.summary && v8.summary.acts ? v8.summary.acts.length : 0) + v8.paired : '');
         if (!force && key === presKey) return;
         presKey = key; root.innerHTML = presHtml();
+        if (s === 'meditation') presHost(doc);
         if (s === 'wordcloud' && a) drawCloud(doc.getElementById('wc'), (r && r.words) || [], a.shape || 'cloud', '');
         if (s === 'random' && v8.random.spinAt && Date.now() - v8.random.spinAt < 3000) {
             const card = doc.getElementById('rcard'), pool = v8.random.pool || allGroups(), t0 = Date.now(); card.classList.add('spin');
@@ -702,6 +716,7 @@
         if (!d.getElementById('root')) writePresenter(d);
         const html = v8.hidden ? '<div class="cover"><span>🌿 สักครู่นะคะ...</span></div>' : v8.screen ? (v8.screen === 'checkin' || v8.screen === 'checkout' ? '<p class="q" style="padding:40px">(ดูภาพจริงบนจอนำเสนอ — แสดงภาพรวมเช็กอิน/เช็กเอาต์)</p>' : presHtml()) : '<p class="q" style="padding:40px">ยังไม่ได้เลือกสิ่งที่จะแสดงบนจอ</p>';
         const root = d.getElementById('root'); if (root) root.innerHTML = html;
+        if (v8.screen === 'meditation' && !v8.hidden) presHost(d);
         presTick(d);
         if (v8.screen === 'wordcloud' && !v8.hidden) { const a = curAct('wordcloud'), c = d.getElementById('wc'); if (a && c) drawCloud(c, (v8.res[a.id] || {}).words || [], a.shape || 'cloud', ''); }
     }
@@ -724,7 +739,7 @@
         const t = v8.screen || v8.tool, a = curAct(t);
         if (a && a.status === 'open') v8Ctl(a.id, 'close');
         if (t === 'timer') v8TEnd();
-        if (t === 'meditation') v8MedStop();
+        if (t === 'meditation') { v8MedStop(); if (typeof vpPresClose === 'function' && lc() && lc().sesId) vpPresClose('live:' + lc().sesId); }
         v8.screen = ''; presKey = '';
         const doc = presDoc(); if (doc && doc.getElementById('root')) doc.getElementById('root').innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:90vh;gap:18px;font-size:34px;color:#1F5A3A"><span>🙏 ขอบคุณที่ร่วมกิจกรรม</span></div>';
         renderApp();
@@ -733,7 +748,7 @@
     /* ───────────── จังหวะการอัปเดต (เรียกจากจอนำเสนอทุก 1 วินาที — ไม่ถูกหน่วงเมื่อแท็บควบคุมอยู่เบื้องหลัง) ───────────── */
     let lastLive = 0, lastRes = 0, tickTimer = null;
     window.v8Tick = function () {
-        timerTick(); medTick(); presTick();
+        timerTick(); medTick(); presTick(); if (window.vpPresTick) vpPresTick();
         const now = Date.now(), onLive = currentTab === 'live_class' || (lc() && lc().win && !lc().win.closed);
         if (!onLive || !currentSession || currentSession.viewAs) return;
         const s = v8.screen || v8.tool, a = curAct(s);
@@ -753,9 +768,9 @@
     };
     const TYPE_TH = { poll: 'Live Poll – แบบสำรวจสด', wordcloud: 'Word Cloud – เมฆคำแห่งการเรียนรู้', qa: 'Q&A – ถามตอบ', reflection: 'Live Reflection – สะท้อนการเรียนรู้' };
     function stuCardInner() {
-        const open = sv.acts, recent = sv.recent.filter(r => !open.some(a => a.id === r.id)).slice(-1);
-        if (!open.length && !recent.length) return '';
-        return `<section class="v8-stu"><h3>🌟 กิจกรรมสดในห้องเรียน</h3>${open.map(a => {
+        const open = sv.acts, recent = sv.recent.filter(r => !open.some(a => a.id === r.id)).slice(-1), md = sv.med;
+        if (!open.length && !recent.length && !md) return '';
+        return `<section class="v8-stu"><h3>🌟 กิจกรรมสดในห้องเรียน</h3>${md ? `<div class="v8-stu-item"><div><b>🪷 ภาวนาร่วมกันในห้องเรียน</b><small>${esc(md.title || '')}${md.running ? ' • <span class="on">🟢 กำลังภาวนา</span>' : ' • ผู้สอนกำลังเตรียม'} • ไม่ต้องเปิดกล้องหรือไมโครโฟน</small></div><button type="button" class="vp-btn" onclick="v8JoinMed()">เข้าร่วมภาวนา</button></div>` : ''}${open.map(a => {
             const st = a.type === 'qa' ? (a.answered ? `ส่งคำถามแล้ว ${(a.mine || []).length} คำถาม` : 'กำลังเปิดรับคำถาม') : a.answered ? 'ส่งคำตอบแล้ว • รอผลกิจกรรม' : 'กำลังเปิดรับคำตอบ';
             return `<div class="v8-stu-item"><div><b>${esc(a.title)}</b><small>${esc(TYPE_TH[a.type] || '')} • <span class="${a.answered ? 'ok' : 'on'}">${a.answered ? '✓ ' : '🟢 '}${st}</span>${a.closesAt ? ` • ปิดรับ ${esc(v7hms(a.closesAt))}` : ''}</small></div>
                 <button type="button" class="vp-btn" onclick="v8Join('${esc(a.id)}')">${a.answered && !(a.allowChange || a.type === 'qa') ? 'ดูคำตอบของฉัน' : 'เข้าร่วมกิจกรรม'}</button></div>`; }).join('')}
@@ -771,11 +786,16 @@
         if (document.visibilityState === 'hidden') return;
         try {
             const r = await lmsCall('lmsLiveNow', {});
-            sv.acts = r.acts || []; sv.recent = r.recent || [];
+            sv.acts = r.acts || []; sv.recent = r.recent || []; sv.med = r.med || null;
             sv.acts.forEach(a => { if (!sv.seen[a.id]) { sv.seen[a.id] = 1; if (!a.answered && currentTab !== 'overview') showToast('🌟 มีกิจกรรมสดในห้องเรียน — เข้าร่วมได้จากหน้าภาพรวม'); } });
         } catch (e) { if (e.auth) { clearInterval(sv.timer); sv.timer = null; } return; }
         const el = document.getElementById('v8-live'); if (el) el.innerHTML = stuCardInner();
     }
+    window.v8JoinMed = function () {
+        if (!sv.med) return showToast('กิจกรรมภาวนาจบแล้ว', 'error');
+        try { sessionStorage.setItem('vpPresRoom', sv.med.room); } catch (e) { }
+        vpNav('prayer'); if (typeof prSub === 'function') prSub('med');
+    };
     window.v8Join = function (id) {
         const a = sv.acts.find(x => x.id === id); if (!a) return showToast('กิจกรรมนี้ปิดแล้ว', 'error');
         const mine = a.mine, lock = a.answered && !a.allowChange && a.type !== 'qa';

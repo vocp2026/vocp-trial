@@ -119,10 +119,10 @@
     <link rel="stylesheet" href="social.css?v=20261220b8c">
     <link rel="stylesheet" href="auth.css?v=20261218b3">
     <link rel="stylesheet" href="mindful.css?v=20261218b3c">
-    <link rel="stylesheet" href="prayer.css?v=20261220b11d">
+    <link rel="stylesheet" href="prayer.css?v=20261221b12">
     <link rel="stylesheet" href="v18b7.css?v=20261220b8b">
     <link rel="stylesheet" href="v18b8.css?v=20261220b8e">
-    <link rel="stylesheet" href="v18b10.css?v=20261220b11e">
+    <link rel="stylesheet" href="v18b10.css?v=20261221b12">
 </head>
 <body class="min-h-screen bg-cream-50 text-earth-800 antialiased selection:bg-sage-100 selection:text-sage-800">
 
@@ -153,14 +153,15 @@
     <script src="auth.js?v=20261218b3"></script>
     <script src="mindful.js?v=20261220b8b"></script>
     <script src="zoom.js?v=20261220b11c"></script>
-    <script src="version.js?v=20261220b11e"></script>
+    <script src="version.js?v=20261221b12"></script>
     <script src="viewas.js?v=20261220b11"></script>
     <script src="admin18.js?v=20261218a"></script>
     <script src="online.js?v=20261217a"></script>
     <script src="practice4.js?v=20261220b9"></script>
-    <script src="prayer.js?v=20261220b11d"></script>
+    <script src="presence.js?v=20261221b12"></script>
+    <script src="prayer.js?v=20261221b12"></script>
     <script src="v18b7.js?v=20261220b11d"></script>
-    <script src="v18b8.js?v=20261220b11e"></script>
+    <script src="v18b8.js?v=20261221b12"></script>
     <script src="v18b10.js?v=20261220b11"></script>
     <script>
         // =========================================================================
@@ -437,7 +438,7 @@
         let lastDataVer = ''; // 18a: เลขรุ่นข้อมูลจากเซิร์ฟเวอร์ — รีเฟรชอัตโนมัติไม่ต้องโหลดใหม่ถ้าไม่มีอะไรเปลี่ยน
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-20b11';
+        const REQUIRED_SERVER_VERSION = '2026-12-21b12';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';
