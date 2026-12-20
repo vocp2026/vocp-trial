@@ -57,18 +57,22 @@
     /* ───────────── เมนูและหน้าใหม่ (บุคลากร) ───────────── */
     const isAdminRole = () => currentSession && currentSession.role === 'admin' && !currentSession.viewAs;
     window.v7NavItems = function (role, navItems) {
-        if (!currentSession || currentSession.viewAs) return;
+        if (!currentSession) return;
+        const va = !!currentSession.viewAs; // 18b10: โหมดดูแทน (อาจารย์/TA/Admin) เห็นห้องเรียนสดแบบดูอย่างเดียว
+        if (va && role === 'student') return;
         if (role === 'admin' || role === 'teacher' || role === 'ta') { // 18b8: เพิ่ม TA
             const i = navItems.findIndex(x => x.id === (role === 'teacher' ? 'teaching' : 'overview'));
             navItems.splice(i >= 0 ? i + 1 : 1, 0, { id: 'live_class', label: 'ห้องเรียนสด' });
         }
+        if (va) return;
         if (role === 'admin') navItems.push({ id: 'view_switch', label: 'สลับมุมมองผู้ใช้งาน' });
         const fb = appData && appData.fjBadge;
         if (fb && fb.isCoordinator) navItems.push({ id: 'fj_admin', label: 'ฝากเรื่อง...ฝากใจ', n: (fb.fresh || 0) + (fb.due || 0) });
     };
     window.v7TabRender = function (tab) {
-        if (!currentSession || currentSession.viewAs) return null;
+        if (!currentSession) return null;
         if (tab === 'live_class' && ['admin', 'teacher', 'ta'].includes(currentSession.role)) return v7LiveRender;
+        if (currentSession.viewAs) return null;
         if (tab === 'view_switch' && currentSession.role === 'admin') return v7SwitchRender;
         if (tab === 'fj_admin' && appData.fjBadge && appData.fjBadge.isCoordinator) return v7FjAdminRender;
         return null;
@@ -79,13 +83,32 @@
     const MOODS_IN = ['สดชื่น', 'สงบ', 'กระตือรือร้น', 'เหนื่อยล้า', 'กังวล', 'เฉย ๆ'], MOODS_OUT = ['เบิกบาน', 'สงบ', 'อิ่มใจ', 'เหนื่อยล้า', 'กังวล', 'เฉย ๆ'];
     const MOOD_BG = ['#E7F5EA', '#E3F1EE', '#FBE6E6', '#FDF1DC', '#EEE6F8', '#E3EEF8'];
     const MIN_GROUP = 3; // ภาพรวมแสดงเมื่อมีผู้ตอบอย่างน้อย 3 คน (กันระบุตัวบุคคล)
-    const lc = { sesId: '', data: null, err: '', busy: false, timer: null, q: '', group: '', filter: 'all', phase: '', win: null,
+    const lc = { subj: null, sesId: '', data: null, err: '', busy: false, timer: null, q: '', group: '', filter: 'all', phase: '', win: null,
         show: { checkin: true, mind: true, checkout: true, mood: true, energy: true, tree: true, compare: true }, lastKeys: {} };
     window.v7lc = lc;
     function lcSessions() {
         const all = (appData.sessions || []).slice().sort((a, b) => String(a.date + (a.startTime || '')).localeCompare(String(b.date + (b.startTime || ''))));
         return all; // 18b8: Admin อาจารย์ และ TA เลือกได้ทุกคาบ
     }
+    /* 18b10: ห้องเรียนสดแยกตามรายวิชา — เลือกวิชาก่อน แล้วเลือกคาบของวิชานั้น (ไม่รวมคาบต่างวิชา) */
+    const lcVA = () => !!(currentSession && currentSession.viewAs);
+    const lcSubjOf = s => (typeof subjectOfSession === 'function' ? subjectOfSession(s) : '') || '_other';
+    const lcMine = () => (currentSession && currentSession.role === 'teacher') ? (currentSession.subjects || []) : [];
+    function lcSubjects(list) {
+        const codes = [...new Set(list.map(lcSubjOf))], mine = lcMine();
+        const order = (typeof SUBJECTS !== 'undefined' ? SUBJECTS.map(x => x.code) : []);
+        const rank = c => (mine.includes(c) ? 0 : 1000) + (c === '_other' ? 999 : (order.indexOf(c) >= 0 ? order.indexOf(c) : 500));
+        return codes.sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b)));
+    }
+    function lcSubjName(c) { return c === '_other' ? 'คาบอื่น ๆ (ไม่ระบุรายวิชา)' : (typeof subjectName === 'function' ? subjectName(c) : c); }
+    function lcPickSubject(list, subs) {
+        const t = getTodayISO(), mine = lcMine();
+        const pool = mine.length ? list.filter(s => mine.includes(lcSubjOf(s))) : list;
+        const src = pool.length ? pool : list;
+        const pick = src.find(s => s.date === t) || src.filter(s => s.date >= t)[0] || src.filter(s => s.date < t).pop() || src[0];
+        return pick ? lcSubjOf(pick) : subs[0];
+    }
+    window.v7LcSubject = function (c) { lc.subj = c; lc.sesId = ''; lc.data = null; lc.lastKeys = {}; lc.filter = 'all'; renderApp(); };
     function lcPickDefault(list) {
         const t = getTodayISO();
         return (list.find(s => s.date === t) || list.filter(s => s.date < t).pop() || list[0] || {}).id || '';
@@ -154,7 +177,7 @@
     function lcEnsureTimer() {
         if (lc.timer) return;
         lc.timer = setInterval(() => {
-            if (currentTab !== 'live_class' || !currentSession || currentSession.viewAs) { if (!(lc.win && !lc.win.closed)) { lcStop(); } else if (document.visibilityState !== 'hidden' || (lc.win && !lc.win.closed)) lcFetch(); return; }
+            if (currentTab !== 'live_class' || !currentSession) { if (!(lc.win && !lc.win.closed)) { lcStop(); } else if (document.visibilityState !== 'hidden' || (lc.win && !lc.win.closed)) lcFetch(); return; }
             if (document.visibilityState === 'hidden' && !(lc.win && !lc.win.closed)) return;
             lcFetch();
         }, 8000);
@@ -164,7 +187,7 @@
     window.v7LcSearch = function (v) { lc.q = v; lcPaint(); };
     window.v7LcGroup = function (v) { lc.group = v; lcPaint(); };
     window.v7LcExport = function () {
-        const d = lc.data; if (!d) return;
+        const d = lc.data; if (!d || lcVA()) return;
         const head = ['รหัส', 'ชื่อ-สกุล', 'ชื่อเล่น', 'กลุ่ม', 'เช็กอิน', 'เช็กใจก่อน', 'อารมณ์ก่อน', 'พลังก่อน (1-10)', 'เช็กเอาต์', 'เช็กใจหลัง', 'อารมณ์หลัง', 'พลังหลัง (1-10)'];
         const lines = [head].concat(lcRowsFiltered().map(r => [r.code, r.name, r.nickname, r.group || '', r.inTime ? tOf(r.inAt, r.inTime) : '', hms(r.inSavedAt), r.inMood, lvl(r.inEnergy) || '',
             r.outTime ? tOf(r.outAt, r.outTime) : '', hms(r.outSavedAt), r.outMood, lvl(r.outEnergy) || '']));
@@ -182,26 +205,32 @@
         return st && st.checkout > 0 ? 'out' : 'in';
     }
     function v7LiveRender() {
-        const list = lcSessions();
-        if (!list.length) return '<div class="lc-empty">ยังไม่มีคาบเรียน</div>';
-        if (!lc.sesId || !list.some(s => s.id === lc.sesId)) { lc.sesId = lcPickDefault(list); lc.data = null; }
+        const all = lcSessions();
+        if (!all.length) return '<div class="lc-empty">ยังไม่มีคาบเรียน</div>';
+        const subs = lcSubjects(all);
+        if (!lc.subj || !subs.includes(lc.subj)) lc.subj = lcPickSubject(all, subs);
+        const list = all.filter(s => lcSubjOf(s) === lc.subj), va = lcVA(), mine = lcMine();
+        if (!lc.sesId || !list.some(s => s.id === lc.sesId)) { lc.sesId = lcPickDefault(list); lc.data = null; lc.lastKeys = {}; }
         if (!lc.data && !lc.busy) setTimeout(lcFetch, 0);
         lcEnsureTimer();
         const groups = [...new Set((appData.students || []).map(s => typeof classGroupOf === 'function' ? classGroupOf(s) : 0).filter(Boolean))].sort((a, b) => a - b);
         const ph = lcPhase(), T = (k, label) => `<label class="lc-tg"><input type="checkbox" ${lc.show[k] ? 'checked' : ''} onchange="v7LcToggle('${k}', this.checked)"> ${label}</label>`;
         return `<div class="lc-wrap">
-            <div class="lc-head"><h2>ห้องเรียนสด <span class="lc-badge">อาจารย์ / Admin</span></h2><span class="lc-live" aria-live="polite"><i></i><span id="lc-live">อัปเดตสด</span></span></div>
+            <div class="lc-head"><h2>ห้องเรียนสด <span class="lc-badge">อาจารย์ / TA / Admin</span></h2><span class="lc-live" aria-live="polite"><i></i><span id="lc-live">อัปเดตสด</span></span></div>
+            ${va ? '<div class="lc-ro" role="note">👁 <b>โหมดดูอย่างเดียว</b> — เห็นหน้าห้องเรียนสดแบบที่ผู้ใช้งานนี้เห็น แต่เปิดกิจกรรม จอนำเสนอ หรือส่งออกข้อมูลไม่ได้</div>' : ''}
+            <div class="lc-subjs" role="tablist" aria-label="เลือกรายวิชา">${subs.map(c => `<button type="button" role="tab" aria-selected="${c === lc.subj}" class="lc-subj ${c === lc.subj ? 'on' : ''}" onclick="v7LcSubject('${esc(c)}')"><b>${c === '_other' ? 'อื่น ๆ' : esc(c)}</b><span>${esc(c === '_other' ? 'ไม่ระบุรายวิชา' : lcSubjName(c))}</span>${mine.includes(c) ? '<em>วิชาของฉัน</em>' : ''}</button>`).join('')}</div>
+            <h3 class="lc-subjh">${lc.subj === '_other' ? esc(lcSubjName(lc.subj)) : `${esc(lc.subj)} ${esc(lcSubjName(lc.subj))}`} <small>· ${list.length} คาบ</small></h3>
             <div class="lc-bar">
-                <select onchange="v7LcSession(this.value)" aria-label="เลือกคาบเรียน">${list.map(s => `<option value="${esc(s.id)}" ${s.id === lc.sesId ? 'selected' : ''}>${esc(formatThaiDate(s.date))} — ${esc(sessionDisplayTitle(s))}</option>`).join('')}</select>
+                <select onchange="v7LcSession(this.value)" aria-label="เลือกคาบเรียนของวิชานี้">${list.map(s => `<option value="${esc(s.id)}" ${s.id === lc.sesId ? 'selected' : ''}>${esc(formatThaiDate(s.date))} — ${esc(sessionDisplayTitle(s))}</option>`).join('')}</select>
                 <input type="search" placeholder="ค้นหา รหัส ชื่อ ชื่อเล่น" value="${esc(lc.q)}" oninput="v7LcSearch(this.value)" aria-label="ค้นหานักศึกษา">
                 <select onchange="v7LcGroup(this.value)" aria-label="กรองตามกลุ่ม"><option value="">ทุกกลุ่ม</option>${groups.map(g => `<option value="${g}" ${String(g) === lc.group ? 'selected' : ''}>กลุ่ม ${g}</option>`).join('')}</select>
-                <button type="button" class="lc-btn" onclick="v7LcExport()">📥 ส่งออก Excel</button>
+                ${va ? '' : '<button type="button" class="lc-btn" onclick="v7LcExport()">📥 ส่งออก Excel</button>'}
                 <button type="button" class="lc-btn" onclick="v7LcRefresh()">🔄 โหลดทันที</button>
             </div>
             <div class="lc-private">🔒 <b>ข้อมูลส่วนตัวผู้สอน</b> — ไม่แสดงบนจอ Zoom</div>
             <div id="lc-body">${lcBodyHtml()}</div>
-            ${typeof v8Panel === 'function' ? v8Panel() : ''}
-            <section class="lc-present" ${typeof v8Panel === 'function' ? 'hidden' : ''}>
+            ${va ? '<div class="lc-ro lc-ro-tools">🧰 เครื่องมือห้องเรียนสด (เช็กอิน/เช็กเอาต์บนจอ, Live Poll, Word Cloud, สุ่มกลุ่ม, จับเวลา, Q&A, Live Reflection, นำภาวนา, สรุปผล) — ใช้ได้เมื่อ Login ด้วยบัญชีตนเอง</div>' : (typeof v8Panel === 'function' ? v8Panel() : '')}
+            <section class="lc-present" ${va || typeof v8Panel === 'function' ? 'hidden' : ''}>
                 <h3>เลือกสิ่งที่จะแสดงบน Zoom</h3>
                 <div class="lc-phase" role="group" aria-label="ช่วงเวลา"><button type="button" class="${ph === 'in' ? 'on' : ''}" onclick="v7LcPhase('in')">เช็กอิน • เช็กใจ (ก่อนเรียน)</button><button type="button" class="${ph === 'out' ? 'on' : ''}" onclick="v7LcPhase('out')">เช็กเอาต์ • เช็กใจ (หลังเรียน)</button></div>
                 <div class="lc-tgs">${T('checkin', 'จำนวนผู้เช็กอิน')}${T('mind', 'จำนวนผู้เช็กใจ')}${T('checkout', 'จำนวนผู้เช็กเอาต์')}${T('mood', 'อารมณ์ภาพรวม')}${T('energy', 'พลังชีวิตเฉลี่ย')}${T('tree', 'ต้นไม้แห่งความรู้สึก')}${T('compare', 'เปรียบเทียบก่อน/หลังเรียน')}</div>

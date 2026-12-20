@@ -6,7 +6,7 @@
  * - เนื้อหาบันทึกการปรึกษาและข้อความส่วนตัวถูกซ่อนจากฝั่งเซิร์ฟเวอร์
  * ═════════════════════════════════════════════════════════════════════ */
 let vasState = null; // { adminToken, adminSession, student:{id,code,name}, until, respJson }
-const VAS_OK_ACTIONS = ['lmsLoad', 'lmsPhotos', 'lmsViewAsEnd', 'lmsPublic'];
+const VAS_OK_ACTIONS = ['lmsLoad', 'lmsPhotos', 'lmsViewAsEnd', 'lmsPublic', 'lmsLiveClass']; // 18b11: ห้องเรียนสดอ่านอย่างเดียว
 const VAS_RO_MSG = '👁 โหมดดูอย่างเดียว — ผู้ดูแลระบบไม่สามารถบันทึกหรือทำรายการแทนผู้ใช้งานได้';
 
 (function () {

@@ -3,11 +3,13 @@
  * - Admin: เมนู "ข้อมูลระบบ" (Frontend/Backend/ความเข้ากันได้/Version History)
  * - ตรวจไฟล์เก่าใน Cache: เทียบกับ version.json (ขอครั้งเดียวต่อการเปิดหน้า · ไม่เรียก Apps Script)
  */
-window.VOCP_BUILD = { version: '18b10', date: '2026-12-20', time: '20:11', backend: '2026-12-20b10' };
+window.VOCP_BUILD = { version: '18b11', date: '2026-12-20', time: '21:31', backend: '2026-12-20b11' };
 
 /* ประวัติเวอร์ชัน (ล่าสุด → เก่าสุด) · env: real = ระบบจริง, trial = ระบบทดลอง
  * หลักฐาน: git commit ใน repo vocp-groups / รายการ Deploy ของ Apps Script · รายการที่ไม่มีหลักฐานชัดระบุไว้ใน note */
 window.VOCP_HISTORY = [
+    { v: '18b11', env: 'trial', at: '2026-12-20 21:31', by: 'Claude Code ตามคำขอผู้ดูแล (ห้องเรียนสดแยกตามรายวิชา)', backend: '2026-12-20b11', deploy: 'Apps Script ระบบทดลอง (URL เดิม)',
+      backup: 'git tag backup-18b10-trial-final', added: ['ห้องเรียนสดแยกตามรายวิชา: เลือกวิชาก่อน แล้วเลือกคาบของวิชานั้น', 'อาจารย์เห็นวิชาของตนก่อน (ป้าย วิชาของฉัน)', 'โหมดสลับมุมมอง (อาจารย์/TA) เห็นห้องเรียนสดแบบดูอย่างเดียว'], changed: ['ป้ายหัวห้องเรียนสดเป็น อาจารย์ / TA / Admin'], rollback: '18b10' },
     { v: '18b10', env: 'trial', at: '2026-12-20 20:11', by: 'Claude Code ตามคำสั่งพัฒนาระบบชุดที่ 3 (Login · Version · การแจ้งเตือน)', backend: '2026-12-20b10', deploy: 'Apps Script ระบบทดลอง (URL เดิม)',
       backup: 'git tag backup-18b9-trial-final', added: ['หน้า Login: Version และวันที่อัปเดตในกรอบสีเขียว · ไม่มี Footer/ป้ายลอย', 'เมนูข่าวสารและการอัปเดตระบบ · เกี่ยวกับระบบ', 'จัดการเวอร์ชันและประกาศระบบ (Admin)', 'Popup มีอะไรใหม่ + กดรับทราบรายบุคคล', 'Dashboard การรับทราบประกาศ', 'เสนอแนะการใช้งานระบบ (แนบภาพหน้าจอได้)'], rollback: '18b9' },
     { v: '18b9', env: 'trial', at: '2026-12-20 13:30', by: 'Claude Code ตามคำสั่งพัฒนาระบบชุดที่ 2 (ห้องสวดมนต์และภาวนา)', backend: '2026-12-20b9', deploy: 'Apps Script ระบบทดลอง (URL เดิม)',

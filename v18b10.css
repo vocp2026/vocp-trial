@@ -115,3 +115,17 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .v10-pop-act .v10-btn { flex: 1 1 12rem; }
 .v10-pop-card.lv4 { border: 3px solid #C0392B; }
 @media (prefers-reduced-motion: no-preference) { .v10-pop-card { animation: v10in .25s ease-out; } @keyframes v10in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } } }
+
+/* 18b11: ห้องเรียนสดแยกตามรายวิชา + โหมดดูอย่างเดียว */
+.lc-subjs { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0 .3rem; }
+.lc-subj { display: grid; text-align: left; gap: .1rem; min-width: 0; max-width: 100%; padding: .55rem .85rem; border-radius: .9rem; border: 1.5px solid #D9E6DD; background: #fff; color: #1E3B2C; cursor: pointer; }
+.lc-subj b { font-size: 1rem; } .lc-subj span { font-size: .82rem; color: #4D6455; overflow-wrap: anywhere; }
+.lc-subj em { font-style: normal; font-size: .72rem; font-weight: 700; color: #8A6A1F; }
+.lc-subj.on { background: #1F5A3A; border-color: #1F5A3A; color: #fff; } .lc-subj.on span { color: #E7F2EA; } .lc-subj.on em { color: #F6DE95; }
+.lc-subj:focus-visible { outline: 3px solid #E8C766; outline-offset: 2px; }
+.lc-subjh { margin: .5rem 0 .3rem; font-size: 1.08rem; color: #1F5A3A; } .lc-subjh small { font-weight: 500; color: #5B6B60; }
+.lc-ro { margin: .5rem 0; padding: .6rem .9rem; border-radius: .8rem; background: #FFF6DE; border: 1px solid #EBD59A; color: #6A5214; font-size: .9rem; }
+@media (max-width: 600px) { .lc-subj { flex: 1 1 100%; } }
+.lc-wrap { grid-template-columns: minmax(0, 1fr); } .lc-wrap > * { min-width: 0; }
+.lc-bar { flex-wrap: wrap; } .lc-bar select, .lc-bar input { min-width: 0; max-width: 100%; }
+.lc-stats { flex-wrap: wrap; }
