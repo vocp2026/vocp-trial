@@ -34,7 +34,7 @@
     /* ───────────── 1. หน้า Login ───────────── */
     window.v10VerLine = () => `Version ${esc(B().version || '')}<span class="vl-sep"> · </span><span class="vl-upd">อัปเดต ${esc(thShort(B().date))}</span>`;
     window.v10LoginMeta = function () {
-        return `<div class="vl-meta">${isTrial() ? '<span class="vl-env">🧪 ระบบทดลองใช้ · ข้อมูลจำลอง</span>' : ''}
+        return `<div class="vl-meta">${isTrial() && !/ทดลอง/.test(typeof vocpBatch === 'function' ? vocpBatch() : '') ? '<span class="vl-env">🧪 ระบบทดลองใช้ · ข้อมูลจำลอง</span>' : ''}
             <button type="button" class="vl-ver" onclick="v10History()" aria-label="Version ${esc(B().version || '')} อัปเดต ${esc(thShort(B().date))} — ดูประวัติการอัปเดต">${v10VerLine()}</button></div>`;
     };
     /** ประวัติที่เปิดเผยได้ (ไม่มีข้อมูล Deploy/สำรองข้อมูล) — เฉพาะระบบที่กำลังใช้งาน */
