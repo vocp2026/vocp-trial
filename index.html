@@ -122,7 +122,7 @@
     <link rel="stylesheet" href="prayer.css?v=20261220b11">
     <link rel="stylesheet" href="v18b7.css?v=20261220b8b">
     <link rel="stylesheet" href="v18b8.css?v=20261220b8e">
-    <link rel="stylesheet" href="v18b10.css?v=20261220b11">
+    <link rel="stylesheet" href="v18b10.css?v=20261220b11c">
 </head>
 <body class="min-h-screen bg-cream-50 text-earth-800 antialiased selection:bg-sage-100 selection:text-sage-800">
 
@@ -152,14 +152,14 @@
     <script src="teachlog.js?v=20261215b"></script>
     <script src="auth.js?v=20261218b3"></script>
     <script src="mindful.js?v=20261220b8b"></script>
-    <script src="zoom.js?v=20261218b3c"></script>
+    <script src="zoom.js?v=20261220b11c"></script>
     <script src="version.js?v=20261220b11b"></script>
     <script src="viewas.js?v=20261220b11"></script>
     <script src="admin18.js?v=20261218a"></script>
     <script src="online.js?v=20261217a"></script>
     <script src="practice4.js?v=20261220b9"></script>
     <script src="prayer.js?v=20261220b11"></script>
-    <script src="v18b7.js?v=20261220b11"></script>
+    <script src="v18b7.js?v=20261220b11c"></script>
     <script src="v18b8.js?v=20261220b8"></script>
     <script src="v18b10.js?v=20261220b11"></script>
     <script>
@@ -5254,6 +5254,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                         <h2 class="text-lg font-bold">การเช็กชื่อนักศึกษา${mineTxt ? ` • ${escapeHTML(mineTxt)}` : ''}</h2>
                         <p class="text-emerald-100">ดูสถานะการเช็กชื่อเข้า-ออกของนักศึกษาแต่ละคาบ${role === 'ta' ? '' : ' • กด "เช็กเข้าแทน / เช็กออกแทน" เพื่อช่วยเช็กชื่อให้นักศึกษา (ระบบบันทึกชื่ออาจารย์ผู้เช็กแทนไว้) • ตั้งสถานะ มา/สาย/ลา/ขาด ได้'}</p>
                     </div>
+                    ${role === 'admin' && !currentSession.viewAs && typeof zmOpen === 'function' ? `<div class="zm-entry"><div><b>🎥 เวลาเข้า–ออก Zoom</b><span>นำเข้า Participants Report (CSV) ของแต่ละคาบ · ระบบคำนวณชั่วโมงปฏิบัติธรรมในห้องเรียน (ส่วนที่ 2) ให้อัตโนมัติ</span></div><button type="button" class="zm-entry-btn" onclick="zmOpen()">นำเข้าเวลาเรียนจาก Zoom (CSV)</button></div>` : ''}
                     <div class="bg-white p-5 sm:p-6 rounded-2xl border border-cream-200">${renderTeachAttendance()}</div>
                 </div>`;
             } else if (currentTab === 'attendance') {

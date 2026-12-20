@@ -166,10 +166,11 @@
     const specialOf = sesId => ((zoomData().practiceSpecial || {})[sesId]) || null;
     const stName = id => { const s = (appData.students || []).find(x => x.id === id); return s ? `${s.code} ${s.name}` : id; };
 
-    window.zmOpen = function () {
-        if (!currentSession || currentSession.role !== 'admin') return;
+    window.zmOpen = function (sesId) {
+        if (!currentSession || currentSession.role !== 'admin' || currentSession.viewAs) return;
         const list = sessions();
-        zs = { sesId: (list[0] || {}).id || '', res: null, pick: {} };
+        // 18b11: เปิดจากห้องเรียนสด/หน้าเช็กชื่อ → เลือกคาบนั้นไว้ให้ (ถ้าคาบนั้นถึงวันแล้ว)
+        zs = { sesId: (sesId && list.some(s => s.id === sesId) ? sesId : (list[0] || {}).id) || '', res: null, pick: {} };
         zmRender();
     };
     function modal(html) { openModal('นำเข้าเวลาเรียนจาก Zoom', html, true); }

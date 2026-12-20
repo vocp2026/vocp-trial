@@ -129,3 +129,8 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .lc-wrap { grid-template-columns: minmax(0, 1fr); } .lc-wrap > * { min-width: 0; }
 .lc-bar { flex-wrap: wrap; } .lc-bar select, .lc-bar input { min-width: 0; max-width: 100%; }
 .lc-stats { flex-wrap: wrap; }
+/* 18b11: ทางเข้านำเข้าเวลา Zoom ในหน้าเช็กชื่อ (Admin) */
+.zm-entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; padding: .9rem 1.1rem; border-radius: 1rem; background: #EEF6F1; border: 1px solid #CFE3D6; }
+.zm-entry div { display: grid; gap: .15rem; min-width: 0; flex: 1 1 16rem; } .zm-entry b { font-size: .95rem; color: #1F5A3A; } .zm-entry span { color: #4D6455; }
+.zm-entry-btn { padding: .6rem 1rem; border-radius: .8rem; background: #1F5A3A; color: #fff; font-weight: 700; }
+.zm-entry-btn:hover { background: #17482E; } .zm-entry-btn:focus-visible { outline: 3px solid #E8C766; outline-offset: 2px; }

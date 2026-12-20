@@ -226,6 +226,7 @@
                 <select onchange="v7LcGroup(this.value)" aria-label="กรองตามกลุ่ม"><option value="">ทุกกลุ่ม</option>${groups.map(g => `<option value="${g}" ${String(g) === lc.group ? 'selected' : ''}>กลุ่ม ${g}</option>`).join('')}</select>
                 ${va ? '' : '<button type="button" class="lc-btn" onclick="v7LcExport()">📥 ส่งออก Excel</button>'}
                 <button type="button" class="lc-btn" onclick="v7LcRefresh()">🔄 โหลดทันที</button>
+                ${!va && currentSession.role === 'admin' && typeof zmOpen === 'function' ? `<button type="button" class="lc-btn" onclick="zmOpen('${esc(lc.sesId)}')" title="นำเข้า Participants Report ของคาบนี้">🎥 นำเข้าเวลา Zoom</button>` : ''}
             </div>
             <div class="lc-private">🔒 <b>ข้อมูลส่วนตัวผู้สอน</b> — ไม่แสดงบนจอ Zoom</div>
             <div id="lc-body">${lcBodyHtml()}</div>
