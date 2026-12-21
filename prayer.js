@@ -671,11 +671,11 @@ function prReadHtml() {
 window.prCurPage = function () { const b = prBook(); return b ? prPage(b) : 1; };
 window.prStep = prStep;
 /** แสดงหน้าปัจจุบัน (หน้าเดียว/หน้าคู่) โดยสร้างเฉพาะ <img> ของหน้าที่แสดง */
-let prLastP = 0;
+let prLastP = 0, prFlipUntil = 0;
 function prPaint(dir) {
     const b = prBook(), box = document.getElementById('pr-spread'); if (!b || !box) return;
     const n = prPage(b), sp = prSpread(b, n);
-    box.querySelectorAll('.pr-leaf,.pr-fstatic').forEach(e => e.remove());
+    box.querySelectorAll('.pr-leaf,.pr-fstatic,.pr-spine').forEach(e => e.remove());
     const br0 = box.getBoundingClientRect(), old = dir ? [...box.querySelectorAll('img.pr-pimg')].map(i => { const r = i.getBoundingClientRect(); return { src: i.currentSrc || i.src, l: r.left - br0.left, t: r.top - br0.top, w: r.width, h: r.height }; }) : [];
     box.className = 'pr-spread' + (sp.length === 2 ? ' two' : '') + (prIsDouble() && sp.length === 1 ? (n === 1 ? ' cover' : ' last') : '');
     box.innerHTML = sp.map(k => `<img class="pr-pimg" alt="หน้าที่ ${k}" src="${esc(prPageSrc(b, k))}" draggable="false" decoding="async"${prHiSrc(b, k) ? ` data-hi="${esc(prHiSrc(b, k))}"` : ''}>`).join('');
@@ -697,27 +697,44 @@ function prFlip(box, old, dir, jump) {
     if (!same || jump) { box.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); return; }
     const pos = r => `left:${r.l}px;top:${r.t}px;width:${r.w}px;height:${r.h}px`;
     const fwd = dir > 0, two = old.length === 2, els = [];
-    const put = (r, cls, org) => { const i = document.createElement('img'); i.className = cls; i.alt = ''; i.src = r.src; i.style.cssText = pos(r) + (org ? `;transform-origin:${org} center` : ''); box.appendChild(i); els.push(i); return i; };
-    // 18b12 แก้: พลิกแบบ 2 มิติ (หดเข้าหาสัน แล้วกางออกอีกฝั่ง) — แบบ 3 มิติบางเครื่องวาดแผ่นหลุดออกนอกเล่ม
-    let A = null, B = null;
+    // แผ่นกระดาษ = กล่องที่มีภาพ + เงาไล่ระดับ (ใช้แค่ transform/opacity → ลื่นบนทุกเครื่อง)
+    const sheet = (r, org, shadeDir, lift) => {
+        const d = document.createElement('div'); d.className = 'pr-leaf' + (lift ? ' lift' : ''); d.style.cssText = pos(r) + (org ? `;transform-origin:${org} center` : '');
+        d.innerHTML = `<img alt="" src="${esc(r.src)}">` + (shadeDir ? `<i class="pr-shade" style="background:linear-gradient(${shadeDir},#0000 0%,#0000 35%,#00000038 100%)"></i>` : '');
+        box.appendChild(d); els.push(d); return d;
+    };
+    const spine = (r, side) => { const g = document.createElement('i'); g.className = 'pr-spine ' + side; g.style.cssText = pos(r); box.appendChild(g); els.push(g); return g; };
+    // 18b12: พลิกแบบหนังสือ 2 มิติ — แผ่นยกขึ้น (เอียงเล็กน้อย + เงาไล่เข้าหาสัน) หดเข้าสัน แล้วกางออกอีกฝั่ง
+    let A = null, B = null, S = null;
+    const toR = fwd ? 'to left' : 'to right', toL = fwd ? 'to right' : 'to left';
     if (two) {
-        put(old[fwd ? 0 : 1], 'pr-fstatic');                                   // หน้าเดิมฝั่งที่ยังไม่พลิก
-        A = put(old[fwd ? 1 : 0], 'pr-fstatic pr-leaf', fwd ? 'left' : 'right'); // แผ่นที่กำลังพลิก (ด้านหน้า)
-        B = put(now[fwd ? 0 : 1], 'pr-fstatic pr-leaf', fwd ? 'right' : 'left'); // ด้านหลังของแผ่น = หน้าใหม่ฝั่งตรงข้าม
+        sheet(old[fwd ? 0 : 1]);                                                      // หน้าเดิมฝั่งที่ยังไม่พลิก
+        S = spine(now[fwd ? 1 : 0], fwd ? 'l' : 'r');                                 // เงาที่สันบนหน้าใหม่ที่เผยออก
+        A = sheet(old[fwd ? 1 : 0], fwd ? 'left' : 'right', toR, 1);                  // แผ่นที่กำลังยก (ด้านหน้า)
+        B = sheet(now[fwd ? 0 : 1], fwd ? 'right' : 'left', toL, 1);                  // ด้านหลังของแผ่น = หน้าใหม่ฝั่งตรงข้าม
         B.style.transform = 'scaleX(0)';
-    } else if (fwd) A = put(old[0], 'pr-fstatic pr-leaf', 'left');
-    else { put(old[0], 'pr-fstatic'); B = put(now[0], 'pr-fstatic pr-leaf', 'left'); B.style.transform = 'scaleX(0)'; }
-    const T = two ? 760 : 560, half = two ? T / 2 : T;
+    } else if (fwd) { S = spine(now[0], 'l'); A = sheet(old[0], 'left', 'to left', 1); }
+    else { sheet(old[0]); B = sheet(now[0], 'left', 'to left', 1); B.style.transform = 'scaleX(0)'; }
+    const T = two ? 820 : 600, half = two ? T / 2 : T, ov = two ? 40 : 0;
+    prFlipUntil = Date.now() + T + 400;
     const go = () => {
         if (!els.length || !els[0].isConnected) return;
-        if (A) A.animate([{ transform: 'scaleX(1)', filter: 'brightness(1)' }, { transform: 'scaleX(0)', filter: 'brightness(.72)' }], { duration: half, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' });
-        if (B) B.animate([{ transform: 'scaleX(0)', filter: 'brightness(.72)' }, { transform: 'scaleX(1)', filter: 'brightness(1)' }], { duration: half, delay: A ? half : 0, easing: 'cubic-bezier(.1,.4,.6,1)', fill: 'forwards' });
-        const done = () => els.forEach(e => e.remove());
-        setTimeout(done, T + 40);
+        const sk = fwd ? -1 : 1;
+        if (A) {
+            A.animate([{ transform: 'skewY(0deg) scaleX(1)' }, { transform: `skewY(${2.2 * sk}deg) scaleX(.55)`, offset: .6 }, { transform: `skewY(${2.4 * sk}deg) scaleX(0)` }], { duration: half + ov, easing: 'cubic-bezier(.45,.05,.75,.55)', fill: 'forwards' });
+            const sh = A.querySelector('.pr-shade'); if (sh) sh.animate([{ opacity: 0 }, { opacity: 1 }], { duration: half + ov, easing: 'ease-in', fill: 'forwards' });
+        }
+        if (B) {
+            B.animate([{ transform: `skewY(${-2.4 * sk}deg) scaleX(0)` }, { transform: `skewY(${-2 * sk}deg) scaleX(.5)`, offset: .4 }, { transform: 'skewY(0deg) scaleX(1)' }], { duration: half, delay: A ? half - ov : 0, easing: 'cubic-bezier(.25,.45,.35,1)', fill: 'both' });
+            const sh = B.querySelector('.pr-shade'); if (sh) sh.animate([{ opacity: 1 }, { opacity: 0 }], { duration: half, delay: A ? half - ov : 0, easing: 'ease-out', fill: 'both' });
+        }
+        if (S) S.animate([{ opacity: 0 }, { opacity: 1, offset: .45 }, { opacity: 0 }], { duration: T, easing: 'ease-in-out', fill: 'forwards' });
+        setTimeout(() => els.forEach(e => e.remove()), T + 40);
     };
-    setTimeout(() => els.forEach(e => e.remove()), 2500);
+    setTimeout(() => els.forEach(e => e.remove()), 2600);
     // รอภาพหน้าใหม่พร้อมก่อน (ไม่เกิน 350ms) — ระหว่างนั้นภาพเดิมยังคลุมอยู่ จึงไม่กระพริบ
-    Promise.race([Promise.all(nw.map(i => i.decode ? i.decode().catch(() => { }) : 0)), new Promise(r => setTimeout(r, 350))]).then(go);
+    Promise.race([Promise.all(nw.map(i => i.decode ? i.decode().catch(() => { }) : 0)), new Promise(r => setTimeout(r, 350))]).then(() => requestAnimationFrame ? requestAnimationFrame(go) : go());
+    setTimeout(go0 => { if (els.length && els[0].isConnected && !(A || B).getAnimations().length) go(); }, 420); // แท็บพื้นหลังไม่เรียก rAF
 }
 window.prGo = function (i) {
     const b = prBook(); if (!b || b.kind === 'link') return;
@@ -730,7 +747,8 @@ window.prGo = function (i) {
 /** โหลดล่วงหน้าเฉพาะหน้าถัดไป/ก่อนหน้า (ไม่โหลดทั้งเล่ม) */
 function prPreload(b, sp) {
     const lo = sp[0], hi = sp[sp.length - 1], d = sp.length;
-    [hi + 1, hi + d, lo - 1, lo - d].forEach(k => { if (k >= 1 && k <= b.count && sp.indexOf(k) < 0) { const i = new Image(); i.src = prPageSrc(b, k); } });
+    const useHi = b.hiBase && document.querySelector('#pr-spread img.pr-pimg[data-up]');
+    [hi + 1, hi + d, lo - 1, lo - d].forEach(k => { if (k >= 1 && k <= b.count && sp.indexOf(k) < 0) { const i = new Image(); i.src = prPageSrc(b, k); if (useHi) { const h = new Image(); h.src = prHiSrc(b, k); } } });
 }
 window.prSpreadSet = function (k) { prP().spread = k; prSave(); prPaint(0); };
 window.prZoomSet = function (z, keep) {
@@ -747,7 +765,8 @@ window.prZoom = function (d) { prZoomSet(prZoomV() + d); };
 function prUpHi(imgs, w) {
     const b = prBook(); if (!b || !b.hiBase) return;
     if (w * (window.devicePixelRatio || 1) <= (b.loW || 976) * 1.1) return;
-    imgs.forEach(img => { const hi = img.dataset.hi; if (!hi || img.dataset.up) return; img.dataset.up = '1'; const t = new Image(); t.onload = () => { if (img.isConnected) img.src = hi; }; t.src = hi; });
+    const swap = (img, hi) => { const wait = prFlipUntil - Date.now(); if (wait > 0) return setTimeout(() => swap(img, hi), wait + 30); if (img.isConnected) img.src = hi; }; // 18b12: ไม่สลับภาพคมชัดระหว่างพลิก (กันกระตุก)
+    imgs.forEach(img => { const hi = img.dataset.hi; if (!hi || img.dataset.up) return; img.dataset.up = '1'; const t = new Image(); t.onload = () => (t.decode ? t.decode().catch(() => { }) : Promise.resolve()).then(() => swap(img, hi)); t.src = hi; });
 }
 window.prSize = function () {
     const desk = document.getElementById('pr-desk'), box = document.getElementById('pr-spread'); if (!desk || !box) return;

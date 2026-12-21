@@ -191,9 +191,15 @@ body.pr-focus-open { overflow: hidden; }
 .pr-spread.cover { justify-content: center; }
 /* 18b12: พลิกหน้าแบบหนังสือ */
 .pr-spread { position: relative; }
-.pr-spread .pr-fstatic, .pr-spread .pr-leaf { position: absolute; z-index: 3; pointer-events: none; margin: 0; }
-.pr-spread .pr-leaf { will-change: transform; box-shadow: 0 6px 22px #27362b40; }
-@media (prefers-reduced-motion: reduce) { .pr-spread .pr-leaf, .pr-spread .pr-fstatic { display: none; } }
+.pr-spread .pr-leaf, .pr-spread .pr-spine { position: absolute; z-index: 3; pointer-events: none; margin: 0; }
+.pr-spread .pr-leaf { will-change: transform; overflow: hidden; }
+.pr-spread .pr-leaf img { display: block; width: 100%; height: 100%; margin: 0; box-shadow: none; }
+.pr-spread .pr-leaf.lift { box-shadow: 0 8px 26px #27362b55; z-index: 4; }
+.pr-spread .pr-shade { position: absolute; inset: 0; opacity: 0; will-change: opacity; }
+.pr-spread .pr-spine { opacity: 0; will-change: opacity; }
+.pr-spread .pr-spine.l { background: linear-gradient(to right, #0000004d, #0000 22%); }
+.pr-spread .pr-spine.r { background: linear-gradient(to left, #0000004d, #0000 22%); }
+@media (prefers-reduced-motion: reduce) { .pr-spread .pr-leaf, .pr-spread .pr-spine { display: none; } }
 .pr-src { font-size: .72em; margin-top: .3rem; }
 .pr-exitbtn, .pr-leadhint { display: none; }
 /* เต็มจอ / โหมดนำสวดมนต์ — ซ่อนเมนูและสิ่งรบกวน */
