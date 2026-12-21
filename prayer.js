@@ -671,9 +671,12 @@ function prReadHtml() {
 window.prCurPage = function () { const b = prBook(); return b ? prPage(b) : 1; };
 window.prStep = prStep;
 /** แสดงหน้าปัจจุบัน (หน้าเดียว/หน้าคู่) โดยสร้างเฉพาะ <img> ของหน้าที่แสดง */
+let prLastP = 0;
 function prPaint(dir) {
     const b = prBook(), box = document.getElementById('pr-spread'); if (!b || !box) return;
     const n = prPage(b), sp = prSpread(b, n);
+    box.querySelectorAll('.pr-leaf,.pr-fstatic').forEach(e => e.remove());
+    const br0 = box.getBoundingClientRect(), old = dir ? [...box.querySelectorAll('img.pr-pimg')].map(i => { const r = i.getBoundingClientRect(); return { src: i.currentSrc || i.src, l: r.left - br0.left, t: r.top - br0.top, w: r.width, h: r.height }; }) : [];
     box.className = 'pr-spread' + (sp.length === 2 ? ' two' : '') + (prIsDouble() && sp.length === 1 ? (n === 1 ? ' cover' : ' last') : '');
     box.innerHTML = sp.map(k => `<img class="pr-pimg" alt="หน้าที่ ${k}" src="${esc(prPageSrc(b, k))}" draggable="false" decoding="async"${prHiSrc(b, k) ? ` data-hi="${esc(prHiSrc(b, k))}"` : ''}>`).join('');
     const num = document.getElementById('pr-num'); if (num) num.value = sp[0];
@@ -682,9 +685,38 @@ function prPaint(dir) {
     if (pv) pv.disabled = sp[0] <= 1; if (nx) nx.disabled = sp[sp.length - 1] >= b.count;
     document.querySelectorAll('[data-spread]').forEach(x => x.classList.toggle('on', x.dataset.spread === (prP().spread || 'auto')));
     prSize();
-    if (dir && box.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-        box.animate([{ transform: `perspective(2200px) rotateY(${dir > 0 ? -28 : 28}deg)`, opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'ease-out' });
+    if (dir && box.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) prFlip(box, old, dir, Math.abs(sp[0] - (prLastP || sp[0])) > sp.length);
+    prLastP = sp[0];
     prPreload(b, sp);
+}
+/** 18b12: พลิกหน้าแบบหนังสือ — แผ่นกระดาษหมุนรอบสันกลาง (หน้าคู่) หรือรอบขอบซ้าย (หน้าเดียว) · ข้ามหลายหน้า/รูปแบบต่างกัน = จางเข้า */
+function prFlip(box, old, dir, jump) {
+    const nw = [...box.querySelectorAll('img.pr-pimg')]; if (!old.length || !nw.length) return;
+    const br = box.getBoundingClientRect(), now = nw.map(i => { const r = i.getBoundingClientRect(); return { src: i.src, l: r.left - br.left, t: r.top - br.top, w: r.width, h: r.height }; });
+    const same = old.length === now.length && Math.abs(old[0].w - now[0].w) < 2;
+    if (!same || jump) { box.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); return; }
+    const pos = r => `left:${r.l}px;top:${r.t}px;width:${r.w}px;height:${r.h}px`;
+    const stat = r => { const i = document.createElement('img'); i.className = 'pr-fstatic'; i.alt = ''; i.src = r.src; i.style.cssText = pos(r); box.appendChild(i); return i; };
+    const fwd = dir > 0, two = old.length === 2, els = [];
+    // หน้าคู่: หน้าไปข้างหน้า = แผ่นขวาพลิกไปซ้าย (หน้า = ขวาเดิม · หลัง = ซ้ายใหม่) · ย้อนกลับกลับกัน
+    const at = two ? old[fwd ? 1 : 0] : old[0], front = at.src, back = two ? now[fwd ? 0 : 1].src : '';
+    if (two) els.push(stat(old[fwd ? 0 : 1]));
+    else if (!fwd) els.push(stat(old[0]));
+    const leaf = document.createElement('div'); leaf.className = 'pr-leaf'; leaf.style.cssText = pos(at) + `;transform-origin:${two ? (fwd ? 'left' : 'right') : 'left'} center`;
+    leaf.innerHTML = `<img alt="" src="${esc(two || fwd ? front : now[0].src)}">${back ? `<img alt="" class="bk" src="${esc(back)}">` : ''}<i class="pr-shade"></i>`;
+    box.appendChild(leaf); els.push(leaf);
+    const ang = two ? (fwd ? -180 : 180) : -95;
+    const kf = two || fwd ? [{ transform: 'perspective(2600px) rotateY(0deg)' }, { transform: `perspective(2600px) rotateY(${ang}deg)` }] : [{ transform: `perspective(2600px) rotateY(${ang}deg)` }, { transform: 'perspective(2600px) rotateY(0deg)' }];
+    const go = () => {
+        if (!leaf.isConnected) return;
+        const a = leaf.animate(kf, { duration: two ? 720 : 560, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' });
+        const sh = leaf.querySelector('.pr-shade'); if (sh) sh.animate([{ opacity: 0 }, { opacity: .28, offset: .5 }, { opacity: 0 }], { duration: two ? 720 : 560 });
+        const done = () => els.forEach(e => e.remove());
+        a.onfinish = done; setTimeout(done, (two ? 720 : 560) + 500); // กันค้าง: เบราว์เซอร์หยุดแอนิเมชันในแท็บที่ถูกบัง
+    };
+    // รอภาพหน้าใหม่พร้อมก่อน (ไม่เกิน 350ms) — ระหว่างนั้นภาพเดิมยังคลุมอยู่ จึงไม่กระพริบ
+    setTimeout(() => els.forEach(e => e.remove()), 2000);
+    Promise.race([Promise.all(nw.map(i => i.decode ? i.decode().catch(() => { }) : 0)), new Promise(r => setTimeout(r, 350))]).then(go);
 }
 window.prGo = function (i) {
     const b = prBook(); if (!b || b.kind === 'link') return;
@@ -718,7 +750,7 @@ function prUpHi(imgs, w) {
 }
 window.prSize = function () {
     const desk = document.getElementById('pr-desk'), box = document.getElementById('pr-spread'); if (!desk || !box) return;
-    const imgs = box.querySelectorAll('img'); if (!imgs.length) return;
+    const imgs = box.querySelectorAll('img.pr-pimg'); if (!imgs.length) return;
     const p = prP(), wrap = document.getElementById('pr-bookwrap'), full = wrap && wrap.classList.contains('pr-full');
     const per = box.classList.contains('two') ? 2 : 1, z = prZoomV();
     const top = desk.getBoundingClientRect().top;
