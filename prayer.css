@@ -185,7 +185,7 @@ body.pr-focus-open { overflow: hidden; }
 .pr-desk { margin-top: .35rem; padding: 4px; border-radius: .8rem; max-height: none; min-height: 360px; touch-action: pan-x pan-y; overscroll-behavior: contain; }
 .pr-desk.zoomed { overflow: auto; }
 .pr-spread { display: flex; justify-content: center; align-items: flex-start; gap: 0; width: max-content; min-width: 100%; margin: 0 auto; }
-.pr-spread img { display: block; max-width: none; background: #fff; user-select: none; -webkit-user-drag: none; box-shadow: 0 4px 14px #27362b30; }
+.pr-spread img { display: block; margin: 0; max-width: none; background: #fff; user-select: none; -webkit-user-drag: none; box-shadow: 0 4px 14px #27362b30; }
 .pr-spread.two img:first-child { box-shadow: -3px 4px 14px #27362b30, inset -12px 0 18px -12px #0002; }
 .pr-spread.two img:last-child { box-shadow: 3px 4px 14px #27362b30; }
 .pr-spread.cover { justify-content: center; }
