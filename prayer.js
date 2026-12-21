@@ -696,26 +696,27 @@ function prFlip(box, old, dir, jump) {
     const same = old.length === now.length && Math.abs(old[0].w - now[0].w) < 2;
     if (!same || jump) { box.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); return; }
     const pos = r => `left:${r.l}px;top:${r.t}px;width:${r.w}px;height:${r.h}px`;
-    const stat = r => { const i = document.createElement('img'); i.className = 'pr-fstatic'; i.alt = ''; i.src = r.src; i.style.cssText = pos(r); box.appendChild(i); return i; };
     const fwd = dir > 0, two = old.length === 2, els = [];
-    // หน้าคู่: หน้าไปข้างหน้า = แผ่นขวาพลิกไปซ้าย (หน้า = ขวาเดิม · หลัง = ซ้ายใหม่) · ย้อนกลับกลับกัน
-    const at = two ? old[fwd ? 1 : 0] : old[0], front = at.src, back = two ? now[fwd ? 0 : 1].src : '';
-    if (two) els.push(stat(old[fwd ? 0 : 1]));
-    else if (!fwd) els.push(stat(old[0]));
-    const leaf = document.createElement('div'); leaf.className = 'pr-leaf'; leaf.style.cssText = pos(at) + `;transform-origin:${two ? (fwd ? 'left' : 'right') : 'left'} center`;
-    leaf.innerHTML = `<img alt="" src="${esc(two || fwd ? front : now[0].src)}">${back ? `<img alt="" class="bk" src="${esc(back)}">` : ''}<i class="pr-shade"></i>`;
-    box.appendChild(leaf); els.push(leaf);
-    const ang = two ? (fwd ? -180 : 180) : -95;
-    const kf = two || fwd ? [{ transform: 'perspective(2600px) rotateY(0deg)' }, { transform: `perspective(2600px) rotateY(${ang}deg)` }] : [{ transform: `perspective(2600px) rotateY(${ang}deg)` }, { transform: 'perspective(2600px) rotateY(0deg)' }];
+    const put = (r, cls, org) => { const i = document.createElement('img'); i.className = cls; i.alt = ''; i.src = r.src; i.style.cssText = pos(r) + (org ? `;transform-origin:${org} center` : ''); box.appendChild(i); els.push(i); return i; };
+    // 18b12 แก้: พลิกแบบ 2 มิติ (หดเข้าหาสัน แล้วกางออกอีกฝั่ง) — แบบ 3 มิติบางเครื่องวาดแผ่นหลุดออกนอกเล่ม
+    let A = null, B = null;
+    if (two) {
+        put(old[fwd ? 0 : 1], 'pr-fstatic');                                   // หน้าเดิมฝั่งที่ยังไม่พลิก
+        A = put(old[fwd ? 1 : 0], 'pr-fstatic pr-leaf', fwd ? 'left' : 'right'); // แผ่นที่กำลังพลิก (ด้านหน้า)
+        B = put(now[fwd ? 0 : 1], 'pr-fstatic pr-leaf', fwd ? 'right' : 'left'); // ด้านหลังของแผ่น = หน้าใหม่ฝั่งตรงข้าม
+        B.style.transform = 'scaleX(0)';
+    } else if (fwd) A = put(old[0], 'pr-fstatic pr-leaf', 'left');
+    else { put(old[0], 'pr-fstatic'); B = put(now[0], 'pr-fstatic pr-leaf', 'left'); B.style.transform = 'scaleX(0)'; }
+    const T = two ? 760 : 560, half = two ? T / 2 : T;
     const go = () => {
-        if (!leaf.isConnected) return;
-        const a = leaf.animate(kf, { duration: two ? 720 : 560, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' });
-        const sh = leaf.querySelector('.pr-shade'); if (sh) sh.animate([{ opacity: 0 }, { opacity: .28, offset: .5 }, { opacity: 0 }], { duration: two ? 720 : 560 });
+        if (!els.length || !els[0].isConnected) return;
+        if (A) A.animate([{ transform: 'scaleX(1)', filter: 'brightness(1)' }, { transform: 'scaleX(0)', filter: 'brightness(.72)' }], { duration: half, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' });
+        if (B) B.animate([{ transform: 'scaleX(0)', filter: 'brightness(.72)' }, { transform: 'scaleX(1)', filter: 'brightness(1)' }], { duration: half, delay: A ? half : 0, easing: 'cubic-bezier(.1,.4,.6,1)', fill: 'forwards' });
         const done = () => els.forEach(e => e.remove());
-        a.onfinish = done; setTimeout(done, (two ? 720 : 560) + 500); // กันค้าง: เบราว์เซอร์หยุดแอนิเมชันในแท็บที่ถูกบัง
+        setTimeout(done, T + 40);
     };
+    setTimeout(() => els.forEach(e => e.remove()), 2500);
     // รอภาพหน้าใหม่พร้อมก่อน (ไม่เกิน 350ms) — ระหว่างนั้นภาพเดิมยังคลุมอยู่ จึงไม่กระพริบ
-    setTimeout(() => els.forEach(e => e.remove()), 2000);
     Promise.race([Promise.all(nw.map(i => i.decode ? i.decode().catch(() => { }) : 0)), new Promise(r => setTimeout(r, 350))]).then(go);
 }
 window.prGo = function (i) {
