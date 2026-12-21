@@ -317,3 +317,21 @@ body.pr-book-open { overflow: hidden; }
 .pr-presanon { margin: 0 0 .6rem; }
 .pr-mscene.vp-pres-host .pr-stage[class*="pos-t"] { top: 50px; }
 .pr-mscene.vp-pres-host .pr-stage[class*="pos-b"] { bottom: 100px; }
+
+/* ═════════ 18b12 · แถบเครื่องมือหนังสือกะทัดรัด · เต็มจอ: เล็กลง พื้นหลังจาง (22.12.69) ═════════ */
+.pr-btool { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: .25rem .4rem; }
+.pr-btool .pr-chip { min-height: 28px; padding: 0 .6rem; font-size: .7em; }
+.pr-btool .pr-sel-s { min-height: 28px; font-size: .7em; }
+.pr-btool .pr-bs { min-height: 28px; padding: 0 .5rem; font-size: .72em; }
+.pr-btool .pr-pg { font-size: .74em; }
+.pr-btool .pr-pg input { min-height: 28px; width: 3.2em; }
+.pr-btool .pr-sep { height: 18px; }
+@media (pointer: coarse) { .pr-btool .pr-bs, .pr-btool .pr-chip, .pr-btool .pr-pg input { min-height: 34px; } }
+/* เต็มจอ: แถบเล็ก โปร่งแสง เห็นหน้าหนังสือได้มากขึ้น · ชี้เมาส์/แตะ แล้วชัดขึ้น */
+.pr-full .pr-btool { font-size: .88em; padding: .15rem .35rem; bottom: 8px; background: #fffaf066; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 3px 12px #0003; border: 1px solid #ffffff40; }
+.pr-full .pr-btool:hover, .pr-full .pr-btool:focus-within { background: #fffaf0cc; }
+.pr-full .pr-btool .pr-bs, .pr-full .pr-btool .pr-sel, .pr-full .pr-btool .pr-pg input { background: #ffffffa6; }
+.pr-full .pr-btool .pr-bs.on { background: #f6dc8fcc; }
+.pr-full .pr-btool .pr-bs, .pr-full .pr-btool .pr-pg input { min-height: 26px; }
+@media (pointer: coarse) { .pr-full .pr-btool .pr-bs, .pr-full .pr-btool .pr-pg input { min-height: 32px; } }
+@media (min-width: 900px) { .pr-full .pr-btool, .pr-full .pr-btool .pr-bar { flex-wrap: nowrap; white-space: nowrap; } .pr-full .pr-btool .pr-sel { width: auto; max-width: 15em; min-height: 26px; font-size: .74em; padding-top: 0; padding-bottom: 0; } }
