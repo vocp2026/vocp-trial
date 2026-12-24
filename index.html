@@ -655,6 +655,7 @@
             loadPublicInfo().then(renderApp);
         }
 
+        let bootTry = 0;
         async function bootApp() {
             appData = getDefaultAppData();
             renderApp();
@@ -669,8 +670,14 @@
                     renderApp();
                     return;
                 } catch (e) {
-                    currentSession = null;
-                    saveSession(null);
+                    // 18b12 แก้: รีเฟรชแล้วหลุดจากระบบ — เดิมออกจากระบบทุกครั้งที่โหลดไม่สำเร็จ (เน็ตสะดุด/เซิร์ฟเวอร์ช้า)
+                    // ตอนนี้ออกเฉพาะเมื่อเซิร์ฟเวอร์แจ้งว่าสิทธิ์หมดอายุจริง (e.auth) · อย่างอื่นลองใหม่เอง 3 ครั้ง และเก็บการเข้าสู่ระบบไว้
+                    if (e && e.auth) { currentSession = null; saveSession(null); }
+                    else {
+                        bootTry++;
+                        if (bootTry <= 3) { showToast('เชื่อมต่อเซิร์ฟเวอร์ช้า กำลังลองใหม่… (ยังไม่ออกจากระบบ)', 'info'); setTimeout(bootApp, 1500 * bootTry); return; }
+                        showToast('โหลดข้อมูลไม่สำเร็จ — กดรีเฟรชอีกครั้ง (ยังไม่ออกจากระบบ)', 'error');
+                    }
                 }
             }
             await loadPublicInfo();
