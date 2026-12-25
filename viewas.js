@@ -6,7 +6,7 @@
  * - เนื้อหาบันทึกการปรึกษาและข้อความส่วนตัวถูกซ่อนจากฝั่งเซิร์ฟเวอร์
  * ═════════════════════════════════════════════════════════════════════ */
 let vasState = null; // { adminToken, adminSession, student:{id,code,name}, until, respJson }
-const VAS_OK_ACTIONS = ['lmsLoad', 'lmsPhotos', 'lmsViewAsEnd', 'lmsPublic', 'lmsLiveClass']; // 18b11: ห้องเรียนสดอ่านอย่างเดียว
+const VAS_OK_ACTIONS = ['lmsLoad', 'lmsPhotos', 'lmsViewAsEnd', 'lmsPublic', 'lmsLiveClass', 'lmsReflectionSummary', 'lmsMediaList']; // ต้องตรงกับ LMS_VIEWAS_ACTIONS ในเซิร์ฟเวอร์ (18b11 ห้องเรียนสด · 18b13.1 · 18b15)
 const VAS_RO_MSG = '👁 โหมดดูอย่างเดียว — ผู้ดูแลระบบไม่สามารถบันทึกหรือทำรายการแทนผู้ใช้งานได้';
 
 (function () {
@@ -31,7 +31,7 @@ body.vas-on #sync-badge{display:none!important}`;
 
     lmsCall = async function (action, params) {
         if (vasState && VAS_OK_ACTIONS.indexOf(action) < 0) {
-            setTimeout(vasRevert, 0);
+            if (action !== 'lmsPrayerMedia') setTimeout(vasRevert, 0); // 18b15: ไฟล์เสียงโหลดเองตอนเปิดหน้า ไม่ใช่การบันทึก จึงไม่แสดงผลหน้าซ้ำ (กันวนซ้ำ)
             const e = new Error(VAS_RO_MSG); e.readOnly = true; throw e;
         }
         const st0 = vasState; // คำตอบที่มาถึงหลังสลับบัญชีแล้ว ห้ามปนกับมุมมองใหม่ (18a)
