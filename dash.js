@@ -32,10 +32,12 @@ const VP_ICONS = {
     data: '<ellipse cx="12" cy="5.500" rx="7.500" ry="2.800"/><path d="M4.500 5.500v13c0 1.500 3.400 2.800 7.500 2.800s7.500-1.300 7.500-2.800v-13M4.500 10c0 1.500 3.400 2.800 7.500 2.800s7.500-1.300 7.500-2.800M4.500 14.300c0 1.500 3.400 2.800 7.500 2.800s7.500-1.300 7.500-2.800"/>',
     key: '<circle cx="8" cy="15.500" r="4.500"/><path d="m11.500 12.500 9-9M17 7l3 3M14.500 9.500l2 2"/>'
 };
+// 18b13: ชื่อบทบาทของผู้ใช้ปัจจุบัน + สถานะผู้อำนวยการหลักสูตร
+function vpRoleText() { return VP_ROLE[currentSession.role] + (isDirector() ? ' · ผู้อำนวยการหลักสูตร' : ''); }
 function vpIcon(k, cls) { return `<svg class="vp-i ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${VP_ICONS[k] || VP_ICONS.doc}</svg>`; }
 
 // ---------- เมนูหลัก ----------
-const VP_NAV_ICONS = { overview: 'home', teaching: 'teach', materials: 'doc', sangha: 'lotus', attendance: 'check', homework: 'clip', practice_retreat: 'meditate', counseling_log: 'chat', students: 'people', admin_panel: 'gear' };
+const VP_NAV_ICONS = { director: 'data', overview: 'home', teaching: 'teach', materials: 'doc', sangha: 'lotus', attendance: 'check', homework: 'clip', practice_retreat: 'meditate', counseling_log: 'chat', students: 'people', admin_panel: 'gear' };
 const VP_ROLE = { student: 'นักศึกษา ป.จว.', teacher: 'อาจารย์ผู้สอน', ta: 'ผู้ช่วยสอน (TA)', admin: 'ผู้ดูแลระบบ (Admin)' };
 let vpSideOpen = false, vpBellOpen = false, vpWeek = null;
 
@@ -146,7 +148,7 @@ function vpShell(navItems, content) {
             <div class="vp-pop">
                 <button type="button" id="profile-menu-btn" class="vp-tbtn vp-me" onclick="vpSetOpen('bell', false); toggleProfileMenu()" aria-expanded="${profileMenuOpen}" aria-controls="profile-menu" aria-label="เมนูโปรไฟล์ ${escapeHTML(currentSession.displayName)}">${sfAvatar()}<span>${escapeHTML(currentSession.displayName)}</span>${vpIcon('down', 'vp-sm')}</button>
                 <div id="profile-menu" class="vp-drop ${profileMenuOpen ? 'is-open' : ''}">
-                    <div class="vp-drop-h"><b>${escapeHTML(currentSession.displayName)}</b><small>${VP_ROLE[role]}<br>${escapeHTML(currentSession.subtitle || '')}</small></div>
+                    <div class="vp-drop-h"><b>${escapeHTML(currentSession.displayName)}</b><small>${vpRoleText()}<br>${escapeHTML(currentSession.subtitle || '')}</small></div>
                     ${sfMenu()}
                     <button type="button" class="vp-drop-row" onclick="vpNav('replays')">${vpIcon('play')}<span>คลิปย้อนหลัง</span><em>${replays}</em></button>
                     <button type="button" class="vp-drop-row" onclick="toggleProfileMenu(false); openChangePasswordModal()">${vpIcon('key')}<span>เปลี่ยนรหัสผ่าน</span></button>
@@ -171,7 +173,7 @@ function vpShell(navItems, content) {
 }
 
 // ---------- ส่วนประกอบ Dashboard ----------
-function vpBanner() { return `<div class="vp-banner"><div><h1>${VP_ROLE[currentSession.role]}</h1><span>${escapeHTML((appData.courseInfo || {}).batch || 'รุ่นที่ 1 • ภาคเรียนที่ 1/2569')}</span></div></div>`; }
+function vpBanner() { return `<div class="vp-banner"><div><h1>${VP_ROLE[currentSession.role]}</h1>${isDirector() ? '<p style="font-weight:600;color:#0F5E48">ผู้อำนวยการหลักสูตร</p>' : ''}<span>${escapeHTML((appData.courseInfo || {}).batch || 'รุ่นที่ 1 • ภาคเรียนที่ 1/2569')}</span></div></div>`; }
 function vpCardHead(icon, title) { return `<h3 class="vp-ch">${vpIcon(icon)}<span>${title}</span></h3>`; }
 function vpBar(pct, cls) { return `<div class="vp-bar ${cls || ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(pct)}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`; }
 function vpZoom(cls, label) { return `<a class="vp-btn ${cls || ''}" href="${escapeHTML(ONLINE_CLASS_URL)}" target="_blank" rel="noopener noreferrer">${vpIcon('video')}<span>${label}</span></a>`; }

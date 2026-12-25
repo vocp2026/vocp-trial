@@ -147,13 +147,13 @@
 
     <!-- ต้นไม้แห่งการรับฟัง: ระบบฝึกให้การปรึกษา (เอกสาร 14/12/2569) -->
     <script src="counsel.js?v=20261220b7"></script>
-    <script src="dash.js?v=20261220b10"></script>
-    <script src="social.js?v=20261220b8c"></script>
+    <script src="dash.js?v=20261225b13"></script>
+    <script src="social.js?v=20261225b13"></script>
     <script src="teachlog.js?v=20261215b"></script>
-    <script src="auth.js?v=20261218b3"></script>
+    <script src="auth.js?v=20261225b13"></script>
     <script src="mindful.js?v=20261220b8b"></script>
     <script src="zoom.js?v=20261220b11c"></script>
-    <script src="version.js?v=20261225b121"></script>
+    <script src="version.js?v=20261225b13"></script>
     <script src="viewas.js?v=20261220b11"></script>
     <script src="admin18.js?v=20261218a"></script>
     <script src="online.js?v=20261217a"></script>
@@ -438,7 +438,7 @@
         let lastDataVer = ''; // 18a: เลขรุ่นข้อมูลจากเซิร์ฟเวอร์ — รีเฟรชอัตโนมัติไม่ต้องโหลดใหม่ถ้าไม่มีอะไรเปลี่ยน
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-21b12';
+        const REQUIRED_SERVER_VERSION = '2026-12-25b13';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';
@@ -524,6 +524,39 @@
             ensureDefaultReplays(appData);
             syncSnapshot = syncCollections(appData);
             practiceLoadedFor = null;
+            // 18b13: สิทธิ์ผู้อำนวยการหลักสูตรตามเซิร์ฟเวอร์ล่าสุด (แต่งตั้ง/ยกเลิกแล้วเมนูเปลี่ยนตาม)
+            if (resp && resp.session && currentSession && resp.session.userId === currentSession.userId) currentSession.director = !!resp.session.director;
+        }
+
+        // 18b13: ผู้อำนวยการหลักสูตร — ไฟล์หน้าภาพรวมโหลดเมื่อเปิดใช้เท่านั้น (บทบาทอื่นไม่ดาวน์โหลด)
+        function isDirector() { return !!(currentSession && currentSession.role === 'teacher' && currentSession.director); }
+        let pdLoading = false, pdFailed = false;
+        function pdTabHtml() {
+            if (window.pdRender) return window.pdRender();
+            if (!pdLoading && !pdFailed) {
+                pdLoading = true;
+                const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'director.css?v=20261225b13';
+                const js = document.createElement('script'); js.src = 'director.js?v=20261225b13';
+                const cssReady = new Promise(r => { css.onload = css.onerror = r; });
+                js.onload = () => cssReady.then(() => { pdLoading = false; if (currentTab === 'director') renderApp(); });
+                js.onerror = () => { pdLoading = false; pdFailed = true; js.remove(); css.remove(); if (currentTab === 'director') renderApp(); };
+                document.head.append(css, js);
+            }
+            return pdFailed ? `<div class="p-6 text-center">เปิดหน้าภาพรวมหลักสูตรไม่สำเร็จ <button type="button" class="px-4 py-2 rounded-xl bg-sage-600 text-white font-bold" onclick="pdFailed=false;renderApp()">ลองอีกครั้ง</button></div>` : '<div class="p-6 text-center text-gray-600" role="status">กำลังเปิดภาพรวมหลักสูตร…</div>';
+        }
+        // ความเห็นผู้อำนวยการ แยกจากข้อคิดเห็นของอาจารย์ประจำวิชา (นักศึกษาเจ้าของงาน · อาจารย์ · Admin เห็น)
+        let pdNoteIdx = null, pdNoteSrc = null;
+        function pdNotesHtml(aid, sid, action) {
+            const rv = appData.reviews || {};
+            if (pdNoteSrc !== rv) {
+                pdNoteSrc = rv; pdNoteIdx = {};
+                Object.keys(rv).forEach(k => { if (k.indexOf('_dir_') > 0 && rv[k] && Array.isArray(rv[k].items)) { const r = rv[k], g = r.assignmentId + '|' + r.studentId; (pdNoteIdx[g] = pdNoteIdx[g] || []).push(r); } });
+            }
+            const recs = pdNoteIdx[aid + '|' + sid];
+            if (!recs) return '';
+            const mark = { read: 'อ่านแล้ว', good: 'ดีเด่น', improve: 'ควรพัฒนาเพิ่ม' };
+            const t = v => new Date(v).toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' น.';
+            return recs.map(r => `<div class="p-3 rounded-lg border text-left" style="background:#F1F8F5;border-color:#BFDDD0;color:#163F33"><b>ความเห็นผู้อำนวยการหลักสูตร</b>${r.items.map(n => `<div class="mt-1.5">${mark[n.mark] ? `<b style="color:#0F5E48">${mark[n.mark]}</b>${n.text ? ' · ' : ''}` : ''}<span class="whitespace-pre-wrap break-words">${escapeHTML(n.text || '')}</span><div style="font-size:.85em;color:#4B6B60">${escapeHTML(r.by)} · ${t(n.at)}${n.editedAt ? ` (แก้ไข ${t(n.editedAt)})` : ''}${action && r.byId === currentSession.userId ? ' ' + action(n) : ''}</div></div>`).join('')}</div>`).join('');
         }
 
         function setSyncBadge(state, text) {
@@ -3795,12 +3828,12 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                         </td>
                                         ${editable ? `
                                         <td class="p-2.5">${rubricSelect(`grade-score-${i}`, Number(active.maxScore) === RUBRIC_MAX ? sub.score : '', 'w-56')}${hasScore(sub.score) && Number(active.maxScore) !== RUBRIC_MAX ? `<div class="text-[11px] text-gray-500 mt-1">เดิม: ${escapeHTML(sub.score)}/${escapeHTML(active.maxScore)} คะแนน</div>` : ''}</td>
-                                        <td class="p-2.5 space-y-1.5"><textarea id="grade-fb-${i}" rows="2" placeholder="ข้อคิดเห็นถึงนักศึกษา..." class="w-full px-2.5 py-1.5 rounded-lg border border-cream-200">${escapeHTML(sub.feedback || '')}</textarea>
+                                        <td class="p-2.5 space-y-1.5"><textarea id="grade-fb-${i}" rows="2" placeholder="ข้อคิดเห็นถึงนักศึกษา..." class="w-full px-2.5 py-1.5 rounded-lg border border-cream-200">${escapeHTML(sub.feedback || '')}</textarea>${pdNotesHtml(active.id, st.id)}
                                             ${sent ? emojiBar(EMOJI_CHEER, sub.teacherEmoji, `reactSubmission('${escapeHTML(active.id)}', '${escapeHTML(st.id)}', '{E}')`, 'ให้กำลังใจ:') : ''}
                                             ${sub.studentEmoji ? `<div class="flex flex-wrap items-center gap-1.5 text-[11px]"><span class="text-gray-600">นักศึกษาตอบกลับ:</span>${emojiShow(sub.studentEmoji)}</div>` : ''}</td>
                                         <td class="p-2.5"><button type="button" onclick="gradeSubmission('${escapeHTML(active.id)}', '${escapeHTML(st.id)}', ${i})" class="px-3 py-1.5 rounded-lg ${hasScore(sub.score) ? 'bg-emerald-100 text-emerald-900' : 'bg-sage-600 text-white'} font-bold">${hasScore(sub.score) ? 'แก้ไข' : 'บันทึก'}</button></td>` : `
                                         <td class="p-2.5">${hasScore(sub.score) ? scorePill(sub.score, active.maxScore) : '<span class="text-gray-400">-</span>'}</td>
-                                        <td class="p-2.5 text-gray-700 whitespace-pre-wrap">${escapeHTML(sub.feedback || '')}${sub.teacherEmoji ? `<div class="mt-1">${emojiShow(sub.teacherEmoji, sub.teacherEmojiBy)}</div>` : ''}${sub.studentEmoji ? `<div class="mt-1 text-[11px] text-gray-600">นักศึกษาตอบกลับ ${emojiShow(sub.studentEmoji)}</div>` : ''}</td>
+                                        <td class="p-2.5 text-gray-700 whitespace-pre-wrap">${escapeHTML(sub.feedback || '')}${sub.teacherEmoji ? `<div class="mt-1">${emojiShow(sub.teacherEmoji, sub.teacherEmojiBy)}</div>` : ''}${sub.studentEmoji ? `<div class="mt-1 text-[11px] text-gray-600">นักศึกษาตอบกลับ ${emojiShow(sub.studentEmoji)}</div>` : ''}${pdNotesHtml(active.id, st.id)}</td>
                                         <td class="p-2.5"></td>`}
                                     </tr>`;
                                 }).join('')}
@@ -4582,6 +4615,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                                     return String(sub.submittedAt || '') > String(rv.at || '') ? `<div class="p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-950 font-semibold">🔵 ส่งงานฉบับแก้ไขแล้ว — รอตรวจอีกครั้ง</div>`
                                         : `<div class="p-3 rounded-lg bg-orange-50 border border-orange-300 text-orange-950"><b>🟠 ส่งกลับแก้ไข</b>${rv.reason ? ' · เหตุผล: ' + escapeHTML(rv.reason) : ''}${rv.feedback ? '<br>' + escapeHTML(rv.feedback) : ''}<br><span class="text-xs">แก้ไขแล้วกด "ส่งงานฉบับแก้ไข"</span></div>`; })()}
                                 ${sub.feedback ? `<div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-950"><b>ข้อคิดเห็นจากอาจารย์${sub.gradedBy ? ` (${escapeHTML(sub.gradedBy)})` : ''}:</b> ${escapeHTML(sub.feedback)}</div>` : ''}
+                                ${pdNotesHtml(a.id, uid)}
                                 ${sent ? `<div class="p-3 rounded-lg bg-cream-50 border border-cream-200 space-y-2">
                                     ${sub.teacherEmoji ? `<div class="flex flex-wrap items-center gap-2"><b class="text-earth-800">กำลังใจจากอาจารย์:</b> ${emojiShow(sub.teacherEmoji, sub.teacherEmojiBy)}</div>` : ''}
                                     ${emojiBar(EMOJI_THANKS, sub.studentEmoji, `reactSubmission('${escapeHTML(a.id)}', '${escapeHTML(uid)}', '{E}')`, sub.teacherEmoji || sub.feedback ? 'ส่ง Emoji ขอบคุณ / ให้กำลังใจกลับ:' : 'ส่ง Emoji ถึงอาจารย์:')}
@@ -5177,6 +5211,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 const ti = navItems.findIndex(x => x.id === 'teaching');
                 if (ti > 0) navItems.unshift(navItems.splice(ti, 1)[0]);
             }
+            if (isDirector()) navItems.unshift({ id: 'director', label: 'ภาพรวมหลักสูตร' }); // 18b13
             if (typeof rcNavItems === 'function') rcNavItems(role, navItems); // 18a: ศูนย์ตรวจงาน (Super Admin)
             if (typeof prNavItems === 'function') prNavItems(role, navItems); // 18b6: ห้องสวดมนต์และภาวนา (ทุกบทบาท)
             if (typeof v7NavItems === 'function') v7NavItems(role, navItems); // 18b7: ห้องเรียนสด · ฝากใจ · สลับมุมมอง
@@ -5588,6 +5623,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 </div>
                 ${role === 'admin' ? `<div class="mt-4 p-4 rounded-2xl bg-white border-2 border-sage-200 flex flex-wrap items-center justify-between gap-2 text-xs"><div><b class="text-earth-800">🔐 บัญชีผู้ใช้งานและรหัสผ่าน</b><div class="text-gray-600">สถานะการเข้าสู่ระบบ ส่งลิงก์ตั้งรหัสผ่าน ออกรหัสชั่วคราว ระงับ/เปิดใช้งาน และ Audit Log</div></div><button type="button" onclick="goTab('admin_panel'); setTimeout(() => document.getElementById('vp-accounts')?.scrollIntoView({behavior:'smooth'}), 250)" class="px-4 py-2.5 rounded-xl bg-earth-800 hover:bg-earth-700 text-white font-bold">ไปที่จัดการบัญชีผู้ใช้ →</button></div>` : ''}
                 `;
+            } else if (currentTab === 'director' && isDirector()) {
+                tabContent = pdTabHtml();
             } else if (currentTab === 'teaching' && canViewTeaching()) {
                 tabContent = renderTeachingTab();
             } else if (currentTab === 'homework' && role === 'student') {

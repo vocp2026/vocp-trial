@@ -468,7 +468,7 @@ function vaAccountsHTML() {
             <tbody>${rows.length ? rows.map(r => `<tr>
                 <td data-label="รหัส"><code>${vaEsc(r.code)}</code></td>
                 <td data-label="ชื่อ"><b>${vaEsc(r.name)}</b></td>
-                <td data-label="บทบาท">${vaEsc(r.roleLabel)}</td>
+                <td data-label="บทบาท">${vaEsc(r.roleLabel)}${r.director ? ' <span class="va-badge va-b-green">ผู้อำนวยการหลักสูตร</span>' : ''}</td>
                 <td data-label="อีเมล" class="va-email">${r.email ? vaEsc(r.email) : '<span class="va-muted">ยังไม่ลงทะเบียน</span>'}${r.role !== 'admin' ? ` <button type="button" class="va-mini" onclick="vaEditEmail('${idq(r)}')" title="แก้ไขอีเมล">✏️</button>` : ''}</td>
                 <td data-label="สถานะบัญชี">${stLabel(r)}</td>
                 <td data-label="รหัสผ่าน">${pwLabel(r)}</td>
@@ -482,6 +482,7 @@ function vaAccountsHTML() {
                        ${r.inviteState !== 'activated' ? `<button type="button" class="va-mini va-ok" onclick="vaAction('sendInvite','${idq(r)}')" ${r.email ? '' : 'disabled title="ยังไม่ได้ลงทะเบียนอีเมล"'}>💌 ${r.inviteSentAt ? 'ส่ง Welcome ใหม่' : 'ส่ง Welcome Email'}</button>` : ''}
                        ${r.linkKind ? `<button type="button" class="va-mini" onclick="vaAction('revokeLink','${idq(r)}')">🚫 ยกเลิกลิงก์</button>` : ''}
                        <button type="button" class="va-mini" onclick="vaAction('issueTemp','${idq(r)}')">🔑 รหัสชั่วคราว</button>
+                       ${r.role === 'teacher' ? `<button type="button" class="va-mini" onclick="vaAction('${r.director ? 'directorOff' : 'directorOn'}','${idq(r)}')">${r.director ? 'ยกเลิกสิทธิ์ผู้อำนวยการ' : 'แต่งตั้งผู้อำนวยการ'}</button>` : ''}
                        ${self(r) ? '' : `<button type="button" class="va-mini va-danger" onclick="vaAction('suspend','${idq(r)}')">⛔ ระงับ</button>`}`}</td>
             </tr>`).join('') : '<tr><td colspan="11" class="va-empty">ไม่พบบัญชีที่ตรงกับเงื่อนไข</td></tr>'}</tbody>
         </table></div>
@@ -597,6 +598,8 @@ const VA_ACTION_TEXT = {
     sendReset: ['ส่งลิงก์ตั้งรหัสผ่านใหม่', 'ระบบจะส่งลิงก์ (ใช้ได้ 30 นาที ครั้งเดียว) ไปที่อีเมลที่ลงทะเบียนไว้ของ', 'ส่งลิงก์'],
     issueTemp: ['ออกรหัสผ่านชั่วคราว', 'ระบบจะสร้างรหัสผ่านชั่วคราว (ใช้ได้ 72 ชั่วโมง ครั้งเดียว) ให้ผู้ใช้ตั้งรหัสผ่านส่วนตัวเมื่อเข้าสู่ระบบ สำหรับ', 'สร้างรหัสชั่วคราว'],
     suspend: ['ระงับการใช้งานบัญชี', 'ผู้ใช้จะเข้าสู่ระบบไม่ได้ และถูกออกจากระบบในทุกอุปกรณ์ทันที:', 'ระงับบัญชี'],
+    directorOn: ['แต่งตั้งผู้อำนวยการหลักสูตร', 'เห็นภาพรวมและให้ความเห็นได้ทุกวิชา แต่แก้คะแนนวิชาอื่นหรือจัดการบัญชีไม่ได้ · มีได้ครั้งละ 1 ท่าน หากมีผู้อำนวยการอยู่แล้ว สิทธิ์ของท่านเดิมจะสิ้นสุด · แต่งตั้ง', 'แต่งตั้ง'],
+    directorOff: ['ยกเลิกสิทธิ์ผู้อำนวยการหลักสูตร', 'ยังใช้งานเป็นอาจารย์ผู้สอนได้ตามเดิม ความเห็นที่เคยให้ไว้ยังอยู่ · ยกเลิกสิทธิ์ของ', 'ยกเลิกสิทธิ์'],
     enable: ['เปิดใช้งานบัญชี', 'ผู้ใช้จะกลับมาเข้าสู่ระบบได้ด้วยรหัสผ่านเดิม:', 'เปิดใช้งาน']
 };
 window.vaAction = function(op, id) {
@@ -616,7 +619,7 @@ window.vaDoAction = async function(op, id) {
     const btn = document.getElementById('va-act-btn');
     if (btn) { btn.disabled = true; btn.textContent = 'กำลังดำเนินการ…'; }
     try {
-        const d = await lmsCall('lmsAccountAction', { op, userId: r.id });
+        const d = /^director/.test(op) ? await lmsCall('lmsDirectorSet', { userId: r.id, on: op === 'directorOn' }) : await lmsCall('lmsAccountAction', { op, userId: r.id });
         vaApply(d);
         if (op === 'issueTemp') {
             vaModal('รหัสผ่านชั่วคราว', `<div class="va-form va-in-modal">
@@ -627,7 +630,7 @@ window.vaDoAction = async function(op, id) {
                 <div class="va-actions"><button type="button" class="va-secondary" onclick="vaCopyTemp(this)">คัดลอก</button><button type="button" class="va-primary" onclick="closeModal()">ปิด</button></div></div>`);
         } else {
             closeModal();
-            const msg = op === 'sendInvite' ? (d.mail && d.mail.skipped ? 'โหมดปิดส่งอีเมล: สร้างลิงก์แล้วแต่ไม่ได้ส่ง' : 'ส่ง Welcome Email แล้ว' + (d.mail && d.mail.mode === 'test' ? ' (โหมดทดสอบ → ' + d.mail.to + ')' : ''))
+            const msg = op === 'directorOn' ? 'แต่งตั้งผู้อำนวยการหลักสูตรแล้ว' : op === 'directorOff' ? 'ยกเลิกสิทธิ์ผู้อำนวยการแล้ว' : op === 'sendInvite' ? (d.mail && d.mail.skipped ? 'โหมดปิดส่งอีเมล: สร้างลิงก์แล้วแต่ไม่ได้ส่ง' : 'ส่ง Welcome Email แล้ว' + (d.mail && d.mail.mode === 'test' ? ' (โหมดทดสอบ → ' + d.mail.to + ')' : ''))
                 : op === 'revokeLink' ? 'ยกเลิกลิงก์แล้ว'
                 : op === 'sendReset' ? (d.mail && d.mail.skipped ? 'โหมดปิดส่งอีเมล: บันทึกคำขอแล้วแต่ไม่ได้ส่ง' : `ส่งลิงก์ตั้งรหัสผ่านใหม่แล้ว → ${d.mail?.to || ''}${d.mail?.mode === 'test' ? ' (โหมดทดสอบ: ส่งไปที่ผู้ทดสอบ)' : ''}`)
                 : op === 'suspend' ? 'ระงับบัญชีแล้ว' : 'เปิดใช้งานบัญชีแล้ว';

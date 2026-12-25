@@ -61,7 +61,7 @@ function sfOpenProfile() {
     sfDraft = { photo: undefined };
     const opt = (v, t, on) => `<option value="${v}" ${on ? 'selected' : ''}>${t}</option>`;
     openModal('โปรไฟล์ของฉัน', `<form class="sf" onsubmit="sfSaveProfile(event)">
-        <div class="sf-top"><span id="sf-prev">${sfPhoto(me.id, me.photoAt, 'big')}</span><div><b>${escapeHTML(sfName(me))}</b><span class="sf-note">${VP_ROLE[currentSession.role]}</span>
+        <div class="sf-top"><span id="sf-prev">${sfPhoto(me.id, me.photoAt, 'big')}</span><div><b>${escapeHTML(sfName(me))}</b><span class="sf-note">${vpRoleText()}</span>
             <div><label class="sf-o"><input type="file" accept="image/*" onchange="sfPickPhoto(this)"><span id="sf-up">${me.photoAt ? 'เปลี่ยนรูป' : 'เพิ่มรูป'}</span></label><button type="button" id="sf-del" class="sf-o del" ${me.photoAt ? '' : 'hidden'} onclick="sfDropPhoto()">ลบรูป</button></div></div></div>
         <div><label class="t" for="sf-nick">ชื่อเล่น</label><input id="sf-nick" type="text" maxlength="40" value="${escapeHTML(me.nickname || '')}"></div>
         <div><span class="sf-note" style="float:right">ไม่เก็บและไม่แสดงปีเกิด</span><label class="t" for="sf-d">วันเกิด</label><div class="grid grid-cols-2 gap-3">
