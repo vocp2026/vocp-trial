@@ -370,13 +370,17 @@
         const left = tLeft();
         if (left <= 300 && left > 60 && !T.alerted[5] && T.total > 300) { T.alerted[5] = 1; softChime(); }
         if (left <= 60 && !T.alerted[1] && T.total > 60) { T.alerted[1] = 1; softChime(); }
-        if (left <= 0) { T.running = false; T.left = 0; tSave(); bell(); repaint(); }
+        if (left <= 0) { T.running = false; T.left = 0; tSave(); bell('end'); repaint(); }
         const el = document.getElementById('v8-tleft'); if (el) el.textContent = fmt(left);
     }
 
     /* ── เสียง (เล่นจากหน้าควบคุม · Zoom แชร์เสียงคอมพิวเตอร์) ── */
     function audioUnlock() { try { if (typeof prAudioCtx === 'function') prAudioCtx(); } catch (e) { /* ไม่มีเสียง */ } }
-    function bell() { try { if (typeof prBellSynth === 'function' && typeof prAudioCtx === 'function') { const c = prAudioCtx(); if (c) prBellSynth(c.currentTime + 0.05); } } catch (e) { /* ไม่มีเสียง */ } }
+    // 18b14: ใช้คลังเสียงขันทิเบตเดียวกับห้องภาวนา (เสียง จำนวนครั้ง และระดับเสียงที่ผู้สอนเลือก)
+    function bell(which) { try { if (typeof prBellStrike === 'function') prBellStrike(which); } catch (e) { /* ไม่มีเสียง */ } }
+    let bellT = [];
+    const bellStop = () => { bellT.forEach(clearTimeout); bellT = []; };
+    function bellRing(which) { bellStop(); const n = typeof prBellCount === 'function' ? prBellCount(which) : 1, gap = ((prc().bell && prc().bell.gapSec) || 5) * 1000; for (let i = 0; i < n; i++) bellT.push(setTimeout(() => bell(which), i * gap)); }
     function tone(freqs, dur, vol) {
         try { const c = typeof prAudioCtx === 'function' ? prAudioCtx() : null; if (!c) return; const t = c.currentTime + 0.02;
             freqs.forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + i * 0.12); g.gain.linearRampToValueAtTime(vol, t + i * 0.12 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.12 + dur); o.connect(g).connect(c.destination); o.start(t + i * 0.12); o.stop(t + i * 0.12 + dur + 0.05); });
@@ -425,6 +429,7 @@
                 <label>เวลาภาวนา<select onchange="v8.med.mins = Number(this.value); v8.med.left = v8.med.mins * 60; v8PresMed()">${[3, 5, 10, 15, 20, 30, 45, 60].map(m => `<option value="${m}" ${M.mins === m ? 'selected' : ''}>${m} นาที</option>`).join('')}</select></label>
             </div>
             ${voiceHtml(c)}
+            ${typeof prBellPanelHtml === 'function' ? `<details class="pr-room v8-bells" ${M.bellOpen ? 'open' : ''} ontoggle="v8.med.bellOpen = this.open"><summary>🔔 เสียงขันทิเบต</summary>${prBellPanelHtml()}</details>` : ''}
             <div class="v8-ctl">${M.running ? '<button type="button" onclick="v8MedPause()">⏸ หยุดพัก</button>' : `<button type="button" class="v8-pri" onclick="v8MedStart()">🔔 ${M.left < M.mins * 60 && M.left > 0 ? 'ทำต่อ' : 'เริ่มภาวนา (ตีระฆัง)'}</button>`}<button type="button" onclick="v8MedStop()">⏹ จบการภาวนา</button><button type="button" onclick="v8MedBell()">🔔 ตีระฆัง 1 ครั้ง</button></div>
             <p class="v8-big" id="v8-mleft">${fmt(M.running ? (M.endAt - Date.now()) / 1000 : M.left)}</p>
             ${b ? `<div class="v8-form v8-2"><label>หนังสือ<select onchange="v8.med.book = this.value; v8.med.page = 1; v8.med.view = 'book'; v8RepaintTool(); v8PresMed()">${opt(c.books, M.book)}</select></label>
@@ -505,23 +510,22 @@
         loadAudio(a.url).then(s => { if (v8.med.ambient !== id || !v8.med.running) return; medAudio = new Audio(s); medAudio.loop = true; medAudio.volume = 0.5; return medAudio.play(); }).catch(() => showToast('เล่นเสียงบรรยากาศไม่ได้', 'error'));
     };
     window.v8MedVoice = function (id) { v8.med.voice = id; if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; } VS.st = ''; VS.yt = ''; ytDock(''); repaint(); };
-    window.v8MedBell = function () { audioUnlock(); bell(); };
+    window.v8MedBell = function () { audioUnlock(); bell('start'); };
     window.v8MedStart = function () {
-        const M = v8.med, c = prc(); audioUnlock();
+        const M = v8.med; audioUnlock();
         if (M.left <= 0 || M.left > M.mins * 60) M.left = M.mins * 60;
         M.endAt = Date.now() + M.left * 1000; M.running = true; M.view = 'scene'; v8.screen = 'meditation'; v8.hidden = false;
-        const n = (c.bell && c.bell.startCount) || 3, gap = ((c.bell && c.bell.gapSec) || 5) * 1000;
-        for (let i = 0; i < n; i++) setTimeout(bell, i * gap);
+        bellRing('start');
         v8MedAmb(M.ambient);
         if (M.voice && VS.st !== 'playing' && VS.st !== 'yt') v8VoicePlay();
         repaint(); presUpdate(true);
     };
-    window.v8MedPause = function () { const M = v8.med; M.left = Math.max(0, (M.endAt - Date.now()) / 1000); M.running = false; if (medAudio) medAudio.pause(); if (voiceAudio && VS.st === 'playing') { voiceAudio.pause(); VS.st = 'paused'; } repaint(); presUpdate(true); };
-    window.v8MedStop = function () { const M = v8.med; M.running = false; M.left = M.mins * 60; if (medAudio) { medAudio.pause(); medAudio = null; } if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; } VS.st = ''; VS.yt = ''; ytDock(''); repaint(); presUpdate(true); };
+    window.v8MedPause = function () { const M = v8.med; bellStop(); M.left = Math.max(0, (M.endAt - Date.now()) / 1000); M.running = false; if (medAudio) medAudio.pause(); if (voiceAudio && VS.st === 'playing') { voiceAudio.pause(); VS.st = 'paused'; } repaint(); presUpdate(true); };
+    window.v8MedStop = function () { const M = v8.med; bellStop(); M.running = false; M.left = M.mins * 60; if (medAudio) { medAudio.pause(); medAudio = null; } if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; } VS.st = ''; VS.yt = ''; ytDock(''); repaint(); presUpdate(true); };
     function medTick() {
         const M = v8.med; if (!M.running) return;
         const left = (M.endAt - Date.now()) / 1000;
-        if (left <= 0) { M.running = false; M.left = 0; const n = (prc().bell && prc().bell.endCount) || 1; for (let i = 0; i < n; i++) setTimeout(bell, i * 4000); if (medAudio) { medAudio.pause(); medAudio = null; } repaint(); presUpdate(true); }
+        if (left <= 0) { M.running = false; M.left = 0; bellRing('end'); if (medAudio) { medAudio.pause(); medAudio = null; } repaint(); presUpdate(true); }
         const el = document.getElementById('v8-mleft'); if (el) el.textContent = fmt(left);
     }
 

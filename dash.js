@@ -37,7 +37,7 @@ function vpRoleText() { return VP_ROLE[currentSession.role] + (isDirector() ? ' 
 function vpIcon(k, cls) { return `<svg class="vp-i ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${VP_ICONS[k] || VP_ICONS.doc}</svg>`; }
 
 // ---------- เมนูหลัก ----------
-const VP_NAV_ICONS = { director: 'data', overview: 'home', teaching: 'teach', materials: 'doc', sangha: 'lotus', attendance: 'check', homework: 'clip', practice_retreat: 'meditate', counseling_log: 'chat', students: 'people', admin_panel: 'gear' };
+const VP_NAV_ICONS = { director: 'data', reflect: 'bubble', overview: 'home', teaching: 'teach', materials: 'doc', sangha: 'lotus', attendance: 'check', homework: 'clip', practice_retreat: 'meditate', counseling_log: 'chat', students: 'people', admin_panel: 'gear' };
 const VP_ROLE = { student: 'นักศึกษา ป.จว.', teacher: 'อาจารย์ผู้สอน', ta: 'ผู้ช่วยสอน (TA)', admin: 'ผู้ดูแลระบบ (Admin)' };
 let vpSideOpen = false, vpBellOpen = false, vpWeek = null;
 

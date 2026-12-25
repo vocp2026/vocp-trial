@@ -119,9 +119,9 @@
     <link rel="stylesheet" href="social.css?v=20261220b8c">
     <link rel="stylesheet" href="auth.css?v=20261218b3">
     <link rel="stylesheet" href="mindful.css?v=20261218b3c">
-    <link rel="stylesheet" href="prayer.css?v=20261225b121">
+    <link rel="stylesheet" href="prayer.css?v=20261225b15">
     <link rel="stylesheet" href="v18b7.css?v=20261220b8b">
-    <link rel="stylesheet" href="v18b8.css?v=20261225b121">
+    <link rel="stylesheet" href="v18b8.css?v=20261225b15">
     <link rel="stylesheet" href="v18b10.css?v=20261221b12">
 </head>
 <body class="min-h-screen bg-cream-50 text-earth-800 antialiased selection:bg-sage-100 selection:text-sage-800">
@@ -147,21 +147,21 @@
 
     <!-- ต้นไม้แห่งการรับฟัง: ระบบฝึกให้การปรึกษา (เอกสาร 14/12/2569) -->
     <script src="counsel.js?v=20261220b7"></script>
-    <script src="dash.js?v=20261225b13"></script>
+    <script src="dash.js?v=20261225b15"></script>
     <script src="social.js?v=20261225b13"></script>
     <script src="teachlog.js?v=20261215b"></script>
     <script src="auth.js?v=20261225b13"></script>
     <script src="mindful.js?v=20261220b8b"></script>
     <script src="zoom.js?v=20261220b11c"></script>
-    <script src="version.js?v=20261225b13"></script>
+    <script src="version.js?v=20261225b15"></script>
     <script src="viewas.js?v=20261220b11"></script>
     <script src="admin18.js?v=20261218a"></script>
     <script src="online.js?v=20261217a"></script>
     <script src="practice4.js?v=20261220b9"></script>
     <script src="presence.js?v=20261221b12"></script>
-    <script src="prayer.js?v=20261225b121"></script>
+    <script src="prayer.js?v=20261225b15"></script>
     <script src="v18b7.js?v=20261220b11d"></script>
-    <script src="v18b8.js?v=20261225b121"></script>
+    <script src="v18b8.js?v=20261225b15"></script>
     <script src="v18b10.js?v=20261220b11"></script>
     <script>
         // =========================================================================
@@ -438,7 +438,7 @@
         let lastDataVer = ''; // 18a: เลขรุ่นข้อมูลจากเซิร์ฟเวอร์ — รีเฟรชอัตโนมัติไม่ต้องโหลดใหม่ถ้าไม่มีอะไรเปลี่ยน
 
         // เวอร์ชัน Lms.gs ขั้นต่ำที่หน้าเว็บนี้ต้องการ (ตรงกับ LMS_VERSION ใน Apps Script)
-        const REQUIRED_SERVER_VERSION = '2026-12-25b13';
+        const REQUIRED_SERVER_VERSION = '2026-12-25b15';
         let serverVersion = null; // null = ยังไม่รู้, '' = เวอร์ชันเก่าที่ไม่ส่งเลขเวอร์ชัน
         function serverOutdated() { return serverVersion !== null && serverVersion < REQUIRED_SERVER_VERSION; }
         const OUTDATED_MSG = 'Apps Script ยังเป็นเวอร์ชันเก่า — การบ้าน คะแนน และสถานะตรวจแล้วจะไม่ถูกบันทึกลง Google Sheet ผู้ดูแลระบบต้องวางไฟล์ Lms.gs ใหม่ แล้วกด จัดการการทำให้ใช้งานได้ → ✏️ → เวอร์ชันใหม่';
@@ -530,20 +530,24 @@
 
         // 18b13: ผู้อำนวยการหลักสูตร — ไฟล์หน้าภาพรวมโหลดเมื่อเปิดใช้เท่านั้น (บทบาทอื่นไม่ดาวน์โหลด)
         function isDirector() { return !!(currentSession && currentSession.role === 'teacher' && currentSession.director); }
-        let pdLoading = false, pdFailed = false;
-        function pdTabHtml() {
-            if (window.pdRender) return window.pdRender();
-            if (!pdLoading && !pdFailed) {
-                pdLoading = true;
-                const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'director.css?v=20261225b13';
-                const js = document.createElement('script'); js.src = 'director.js?v=20261225b13';
-                const cssReady = new Promise(r => { css.onload = css.onerror = r; });
-                js.onload = () => cssReady.then(() => { pdLoading = false; if (currentTab === 'director') renderApp(); });
-                js.onerror = () => { pdLoading = false; pdFailed = true; js.remove(); css.remove(); if (currentTab === 'director') renderApp(); };
-                document.head.append(css, js);
+        // โหลดไฟล์เฉพาะหน้าเมื่อเปิดใช้ (18b13 ภาพรวมหลักสูตร · 18b13.1 ผลสะท้อนการเรียนรู้) — ใช้ director.css ร่วมกัน
+        const lazyTabs = {};
+        function lazyTabHtml(tab, file, fn, label) {
+            if (window[fn]) return window[fn]();
+            const st = lazyTabs[tab] = lazyTabs[tab] || {};
+            if (!st.loading && !st.failed) {
+                st.loading = true;
+                const V = '?v=20261225b15', js = document.createElement('script'); js.src = file + V;
+                let css = document.querySelector('link[href^="director.css"]'), cssReady = Promise.resolve();
+                if (!css) { css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'director.css' + V; cssReady = new Promise(r => { css.onload = css.onerror = r; }); document.head.append(css); }
+                js.onload = () => cssReady.then(() => { st.loading = false; if (currentTab === tab) renderApp(); });
+                js.onerror = () => { st.loading = false; st.failed = true; js.remove(); if (currentTab === tab) renderApp(); };
+                document.head.append(js);
             }
-            return pdFailed ? `<div class="p-6 text-center">เปิดหน้าภาพรวมหลักสูตรไม่สำเร็จ <button type="button" class="px-4 py-2 rounded-xl bg-sage-600 text-white font-bold" onclick="pdFailed=false;renderApp()">ลองอีกครั้ง</button></div>` : '<div class="p-6 text-center text-gray-600" role="status">กำลังเปิดภาพรวมหลักสูตร…</div>';
+            return st.failed ? `<div class="p-6 text-center">เปิดหน้า${label}ไม่สำเร็จ <button type="button" class="px-4 py-2 rounded-xl bg-sage-600 text-white font-bold" onclick="lazyTabs['${tab}'].failed=false;renderApp()">ลองอีกครั้ง</button></div>` : `<div class="p-6 text-center text-gray-600" role="status">กำลังเปิด${label}…</div>`;
         }
+        function pdTabHtml() { return lazyTabHtml('director', 'director.js', 'pdRender', 'ภาพรวมหลักสูตร'); }
+        function canSeeReflect() { return !!currentSession && (currentSession.role === 'admin' || isDirector()); } // 18b13.1
         // ความเห็นผู้อำนวยการ แยกจากข้อคิดเห็นของอาจารย์ประจำวิชา (นักศึกษาเจ้าของงาน · อาจารย์ · Admin เห็น)
         let pdNoteIdx = null, pdNoteSrc = null;
         function pdNotesHtml(aid, sid, action) {
@@ -3702,7 +3706,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                     <button type="button" onclick="teachRefresh()" class="px-3 py-2.5 rounded-xl bg-white border border-cream-200 hover:bg-cream-100 font-semibold text-earth-800 shrink-0">🔄 โหลดข้อมูลล่าสุด</button>
                 </div>
                 ${typeof v7ReflFilters === 'function' ? v7ReflFilters(ses.id, withRefl, missing.length) : ''}
-                ${editable && currentSession.role !== 'admin' ? '' : '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">🔒 เนื้อหา Reflection อ่านและ comment ได้เฉพาะอาจารย์ผู้สอนรายวิชานี้ — บทบาทอื่นเห็นเฉพาะสถานะการส่งและการ comment</div>'}
+                ${editable && currentSession.role !== 'admin' ? '' : '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-semibold">🔒 เนื้อหา Reflection อ่านและ comment ได้เฉพาะอาจารย์ผู้สอนรายวิชานี้ — บทบาทอื่นเห็นเฉพาะสถานะการส่งและการ comment' + (currentSession.role === 'admin' ? ' · ภาพรวมทุกวิชาอยู่ที่เมนู "ผลสะท้อนการเรียนรู้"' : '') + '</div>'}
                 ${v7ReflShown(ses.id, withRefl).length === 0 ? '<div class="p-8 text-center text-gray-500 rounded-xl border border-dashed border-cream-200">ยังไม่มีการสะท้อนการเรียนรู้ในรายการนี้</div>' : v7ReflShown(ses.id, withRefl).map(({ st, rec }, i) => {
                     const r = rec.reflection || {};
                     const inputId = `refl-cmt-${i}`;
@@ -5212,6 +5216,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 if (ti > 0) navItems.unshift(navItems.splice(ti, 1)[0]);
             }
             if (isDirector()) navItems.unshift({ id: 'director', label: 'ภาพรวมหลักสูตร' }); // 18b13
+            if (canSeeReflect()) navItems.splice(1, 0, { id: 'reflect', label: 'ผลสะท้อนการเรียนรู้' }); // 18b13.1
             if (typeof rcNavItems === 'function') rcNavItems(role, navItems); // 18a: ศูนย์ตรวจงาน (Super Admin)
             if (typeof prNavItems === 'function') prNavItems(role, navItems); // 18b6: ห้องสวดมนต์และภาวนา (ทุกบทบาท)
             if (typeof v7NavItems === 'function') v7NavItems(role, navItems); // 18b7: ห้องเรียนสด · ฝากใจ · สลับมุมมอง
@@ -5403,6 +5408,7 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                             <button type="submit" class="px-6 py-3 rounded-xl bg-sage-600 hover:bg-sage-700 text-white font-bold transition">
                                 บันทึกการสะท้อนการเรียนรู้
                             </button>
+                            <p class="text-gray-600">ข้อความนี้อ่านได้โดยอาจารย์ประจำวิชาและผู้ตรวจที่ได้รับมอบหมาย · ภาพรวมหลักสูตรใช้ตัวเลขที่ไม่ระบุตัวตน</p>
                             ${(() => { const rv = (appData.reviews || {})[`${currentSession.userId}_rv_rf_${activeSes?.id}`]; if (!rv || !reflectionHasContent(refl)) return '';
                                 const newer = String(refl.updatedAt || '') > String(rv.at || ''), fb = rv.feedback ? `<div class="whitespace-pre-wrap mt-1">${escapeHTML(rv.feedback)}</div>` : '';
                                 if (newer) return '<div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 font-semibold">🔵 ส่งแก้ไขแล้ว — รอตรวจอีกครั้ง</div>';
@@ -5625,6 +5631,8 @@ ${role === 'student' ? '<div class="lg:col-span-4 px-3 py-2 rounded-xl bg-cyan-5
                 `;
             } else if (currentTab === 'director' && isDirector()) {
                 tabContent = pdTabHtml();
+            } else if (currentTab === 'reflect' && canSeeReflect()) {
+                tabContent = lazyTabHtml('reflect', 'reflect.js', 'rfRender', 'ผลสะท้อนการเรียนรู้');
             } else if (currentTab === 'teaching' && canViewTeaching()) {
                 tabContent = renderTeachingTab();
             } else if (currentTab === 'homework' && role === 'student') {
