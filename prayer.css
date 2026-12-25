@@ -25,7 +25,7 @@ textarea.pr-in { min-height: auto; }
 .pr-empty { padding: 2rem; text-align: center; color: #5b6f66; background: var(--pr-cream); border-radius: 1.2rem; }
 .pr-gap { flex: 1; }
 .pr-h { font-size: 1.4em; font-weight: 700; margin: .3rem 0; }
-.pr-lead { margin: .1rem 0 .4rem; }
+.pr-thanks { margin: .1rem 0 .4rem; }
 .pr-link { color: var(--pr-green); text-decoration: underline; }
 /* ── สวดมนต์ ── */
 .pr-book-wrap { margin-top: .8rem; text-align: center; }
@@ -49,12 +49,10 @@ textarea.pr-in { min-height: auto; }
 .pr-scene { height: 210px; border-radius: 1.5rem; margin: .7rem 0 -170px; box-shadow: inset 0 0 0 1px #00000008; }
 .pr-stage { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 230px; }
 .pr-clock { position: relative; width: 180px; height: 180px; margin: 0 auto; border-radius: 50%; background: radial-gradient(#fffdf6, #fbefcf); box-shadow: 0 0 0 7px #fff9e6b8, 0 12px 30px #74460f2e; }
-.pr-clock.big { width: min(62vmin, 360px); height: min(62vmin, 360px); }
 .pr-clock svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .pr-ring-bg { fill: none; stroke: #ecdcb3; stroke-width: 9; }
 .pr-ring { fill: none; stroke: var(--pr-gold); stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset .3s linear; }
 .pr-time { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 2.2em/1 ui-monospace, 'SF Mono', Menlo, monospace; color: #6d4a18; letter-spacing: .02em; }
-.pr-clock.big .pr-time { font-size: 3.6em; }
 .pr-sub { position: absolute; left: 0; right: 0; bottom: 22%; font-size: .72em; color: #7a6338; }
 .pr-cue { min-height: 2.2em; margin-top: .6rem; font-size: 1.15em; font-weight: 600; color: #3b5b4f; opacity: 0; transition: opacity .9s ease; }
 .pr-cue.on { opacity: 1; }
@@ -145,8 +143,6 @@ body.pr-focus-open { overflow: hidden; }
     .pr-head { border-radius: .9rem; padding: .6rem .7rem; justify-content: center; text-align: center; }
     .pr-med { padding: .9rem .6rem 1.2rem; border-radius: 1.2rem; }
     .pr-scene { height: 180px; margin-bottom: -150px; }
-    .pr-clock { width: 160px; height: 160px; }
-    .pr-time { font-size: 2em; }
     .pr-card { padding: .8rem .8rem; }
     .pr-desk { min-height: 320px; max-height: calc(100vh - 230px); padding: 4px; }
     .pr-bar .pr-gap { display: none; }
@@ -261,12 +257,6 @@ body.pr-book-open { overflow: hidden; }
 .pr-ring { stroke: #c9973a; stroke-width: 4.5; }
 .pr-time { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 0 10px rgba(0, 0, 0, .35); font-weight: 700; }
 .pr-sub { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); font-weight: 600; }
-.pr-clock.sz-s { width: 150px; height: 150px; } .pr-clock.sz-s .pr-time { font-size: 1.8em; }
-.pr-clock.sz-m { width: 220px; height: 220px; } .pr-clock.sz-m .pr-time { font-size: 2.6em; }
-.pr-clock.sz-l { width: 300px; height: 300px; } .pr-clock.sz-l .pr-time { font-size: 3.5em; }
-.pr-clock.big.sz-s { width: min(40vmin, 240px); height: min(40vmin, 240px); }
-.pr-clock.big.sz-m { width: min(58vmin, 340px); height: min(58vmin, 340px); }
-.pr-clock.big.sz-l { width: min(74vmin, 460px); height: min(74vmin, 460px); } .pr-clock.big.sz-l .pr-time { font-size: 4.4em; }
 .pr-clock.pr-off { visibility: hidden; height: 0 !important; margin: 0; }
 .pr-focus-in { background: none; }
 .pr-focus .pr-cue { color: #fff; text-shadow: 0 1px 3px #0009, 0 0 14px #0006; }
@@ -288,7 +278,6 @@ body.pr-book-open { overflow: hidden; }
     .pr-mgrid { grid-template-columns: 1fr; gap: .5rem; }
     .pr-mleft { position: static; }
     .pr-mscene { height: min(62vh, 460px); min-height: 300px; }
-    .pr-clock.sz-m { width: 190px; height: 190px; } .pr-clock.sz-l { width: 250px; height: 250px; } .pr-clock.sz-l .pr-time { font-size: 3em; }
     .pr-ctl-top { position: sticky; bottom: .4rem; z-index: 5; background: #fffaf0e6; border-radius: 1.2rem; padding: .3rem; box-shadow: 0 4px 14px #0002; }
 }
 @media (max-width: 520px) {
@@ -335,3 +324,71 @@ body.pr-book-open { overflow: hidden; }
 .pr-full .pr-btool .pr-bs, .pr-full .pr-btool .pr-pg input { min-height: 26px; }
 @media (pointer: coarse) { .pr-full .pr-btool .pr-bs, .pr-full .pr-btool .pr-pg input { min-height: 32px; } }
 @media (min-width: 900px) { .pr-full .pr-btool, .pr-full .pr-btool .pr-bar { flex-wrap: nowrap; white-space: nowrap; } .pr-full .pr-btool .pr-sel { width: auto; max-width: 15em; min-height: 26px; font-size: .74em; padding-top: 0; padding-bottom: 0; } }
+
+/* ═════════ 18b12.1 · นาฬิกาพอดีวง + รองรับทุกขนาดจอ 320–2560px (25.12.69) ═════════
+ * วงกลม: ขนาดคิดจากพื้นที่ฉาก (cqw/cqh) · ตัวเลข: คิดจากความกว้างวงกลม (cqi) จึงอยู่กึ่งกลางและไม่ชนขอบเสมอ
+ * บรรทัดแรกของแต่ละค่าเป็นค่าสำรองสำหรับเบราว์เซอร์เก่าที่ไม่รู้จักหน่วย cq */
+.pr-mscene { container-type: size; height: min(72vh, 900px); }
+.pr-room .pr-clock { flex: none; aspect-ratio: 1; height: auto; container-type: inline-size; }
+.pr-room .pr-clock .pr-time { font-size: 2em; font-size: 22cqi; line-height: 1; letter-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pr-room .pr-clock .pr-time.is-long { font-size: 1.4em; font-size: 14.6cqi; }
+.pr-time > span { display: block; text-box: trim-both cap alphabetic; }
+.pr-room .pr-clock .pr-sub { bottom: 19%; font-size: .72em; font-size: max(10.5px, 6.2cqi); line-height: 1.3; text-align: center; padding: 0 18%; }
+.pr-clock { --room: 90px; }
+.vp-pres-host .pr-clock { --room: 264px; } /* เผื่อป้ายผู้ร่วมภาวนา (บน) และแถบรูป (ล่าง) */
+.pr-mscene .pr-clock.sz-s { width: 140px; width: clamp(104px, min(40cqw, 34cqh, 100cqh - var(--room)), 260px); }
+.pr-mscene .pr-clock.sz-m { width: 200px; width: clamp(116px, min(58cqw, 48cqh, 100cqh - var(--room)), 400px); }
+.pr-mscene .pr-clock.sz-l { width: 260px; width: clamp(128px, min(76cqw, 64cqh, 100cqh - var(--room)), 560px); }
+.pr-mscene .pr-cue { padding: 0 .6rem; line-height: 1.4; }
+/* โหมดเต็มจอ */
+.pr-focus { container-type: size; overflow: auto; }
+.pr-focus-in { max-width: 100%; box-sizing: border-box; }
+.pr-focus .pr-clock { --room: 250px; }
+.pr-focus.vp-pres-host .pr-focus-in { padding: 62px 1rem 165px; }
+.pr-focus.vp-pres-host .pr-clock { --room: 470px; }
+@media (max-width: 599px) { .pr-focus .pr-clock { --room: 300px; } .pr-focus.vp-pres-host .pr-clock { --room: 490px; } }
+@media (max-width: 599px) and (max-height: 700px) { /* จอเล็กเตี้ย: ซ่อนแถบรูป (กดป้ายจำนวนดูรายชื่อได้) */
+    .pr-focus.vp-pres-host .vpp-bar { display: none; } .pr-focus.vp-pres-host .pr-focus-in { padding-bottom: 12px; } .pr-focus.vp-pres-host .pr-clock { --room: 345px; } }
+.pr-focus .pr-clock.sz-s { width: 40vmin; width: clamp(110px, min(46cqw, 36cqh, 100cqh - var(--room)), 460px); }
+.pr-focus .pr-clock.sz-m { width: 58vmin; width: clamp(130px, min(66cqw, 50cqh, 100cqh - var(--room)), 700px); }
+.pr-focus .pr-clock.sz-l { width: 74vmin; width: clamp(150px, min(84cqw, 66cqh, 100cqh - var(--room)), 940px); }
+.pr-focus .pr-clock.pr-off { width: 0 !important; }
+/* แถบปุ่มบันทึกหลังภาวนา: เห็นตลอดที่ขอบล่างจอ */
+.pr-savebar { position: sticky; bottom: calc(2.6rem + env(safe-area-inset-bottom, 0px)); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3rem .6rem; margin: .8rem 0; padding: .5rem .7rem; border-radius: 1.2rem; background: #fffaf0f2; border: 1px solid var(--pr-gold2); box-shadow: 0 6px 20px #26463826; }
+.pr-savebar .pr-muted { flex: 1 1 100%; margin: 0; text-align: center; }
+.pr-savebtn { min-height: 52px; line-height: 1.35; }
+.pr-main:disabled { opacity: .55; }
+.pr-sum div { flex-wrap: wrap; } .pr-sum b { text-align: right; margin-left: auto; }
+/* body ที่ตั้ง overflow-x:hidden ทำให้ sticky ไม่ทำงาน — แก้เฉพาะหน้าภาวนา */
+body:has(.pr-med2):not(.pr-focus-open), body:has(.pr-done):not(.pr-focus-open) { overflow: visible; overflow-x: clip; }
+.pr-mleft { top: calc(var(--vp-top, 0px) + .5rem); }
+@media (min-width: 600px) and (max-height: 760px) and (min-height: 521px) { /* Tablet/Notebook เตี้ย เต็มจอ: นาฬิกาเด่น ซ่อนแถบรูป */
+    .pr-focus.vp-pres-host .vpp-bar { display: none; } .pr-focus.vp-pres-host .pr-focus-in { padding-bottom: 12px; } .pr-focus.vp-pres-host .pr-clock { --room: 345px; } }
+/* จอแนวนอนเตี้ย (มือถือตะแคง · จอพับจอนอกตะแคง): ภาพซ้าย ปุ่มขวา */
+@media (max-width: 899px) { .pr-mscene { height: min(62vh, 560px); } }
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+    .pr-mgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; }
+    .pr-mleft { position: sticky; top: .3rem; }
+    body:has(.pr-med2) .vp-top, body:has(.pr-done) .vp-top { position: relative; }
+    .pr-mscene { height: calc(100vh - 24px); height: calc(100dvh - 24px); min-height: 240px; }
+    .pr-mleft .pr-tag { display: none; }
+    .pr-ctl-top { position: static; }
+    .pr-mscene.vp-pres-host .vpp-bar { display: none; } /* ป้ายจำนวนยังกดดูรายชื่อได้ */
+    .pr-mscene.vp-pres-host .pr-stage { top: 56px; bottom: 0; transform: none; justify-content: center; padding: 0; }
+    .pr-mscene.vp-pres-host .pr-clock { --room: 140px; }
+    .pr-mscene .pr-cue { margin-top: .3rem; font-size: 1em; }
+    .pr-focus-in, .pr-focus.vp-pres-host .pr-focus-in { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 1.6rem; row-gap: .2rem; padding: .6rem 1rem; width: 100%; max-width: 900px; }
+    .pr-focus .pr-clock { grid-row: 1 / span 3; --room: 90px !important; }
+    .pr-focus .pr-clock.sz-s { width: clamp(110px, min(34cqw, 50cqh), 300px); }
+    .pr-focus .pr-clock.sz-m { width: clamp(130px, min(42cqw, 100cqh - var(--room)), 340px); }
+    .pr-focus .pr-clock.sz-l { width: clamp(140px, min(48cqw, 100cqh - 60px), 420px); }
+    .pr-focus.vp-pres-host .pr-focus-in { padding: 62px 1rem 8px; }
+    .pr-focus.vp-pres-host .pr-clock.sz-m, .pr-focus.vp-pres-host .pr-clock.sz-l { width: clamp(130px, min(48cqw, 100cqh - 76px), 420px); }
+    .pr-focus.vp-pres-host .vpp-bar { display: none; }
+    .pr-focus .pr-cue { margin: 0; }
+}
+
+/* 18b12.1: ตัวเลขเวลาอ่านชัดบนทุกภาพ (กระจกเขียวอ่อนรองตัวเลขสีขาว) · ปุ่มบนภาพไม่ชน "เปลี่ยนภาพ" */
+.pr-room .pr-clock { background: rgba(20, 88, 62, .55); }
+.pr-mscene .vpp-btns { top: clamp(10px, 3.2%, 40px); bottom: auto; }
+@media (max-width: 480px) { .pr-room .pr-short { flex-wrap: wrap; justify-content: center; overflow-x: visible; } }

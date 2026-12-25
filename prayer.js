@@ -538,13 +538,19 @@ function prTick() {
 }
 setInterval(prTick, 250);
 
-function prFmt(ms) { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(Math.floor(s / 60)).padStart(2, '0')) + ':' + String(s % 60).padStart(2, '0'); }
+function prFmt(ms) { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(s % 60).padStart(2, '0'); }
 function prRingHtml(big) {
     const r = 96, c = 2 * Math.PI * r, p = prP();
     return `<div class="pr-clock${big ? ' big' : ''} sz-${esc(p.clockSize || 'm')}${p.clockShow === false ? ' pr-off' : ''}" role="timer" aria-live="off">
         <svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="${r}" class="pr-ring-bg"/><circle cx="110" cy="110" r="${r}" class="pr-ring" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="0"/></svg>
-        <div class="pr-time" data-pr-time>${prFmt(pm.phase === 'idle' ? prTotalMs() : pm.remaining)}</div>
+        <div class="pr-time" data-pr-time><span></span></div>
         <div class="pr-sub" data-pr-sub></div></div>`;
+}
+/* 18b12.1: ขนาดตัวเลขคิดจากขนาดวงกลม (CSS container units) · เวลาแบบ 01:00:00 ใช้ตัวเล็กลงให้พอดีวง */
+function prTimeSet(el, t) {
+    const s = el.firstElementChild || el.appendChild(document.createElement('span'));
+    if (s.textContent !== t) s.textContent = t;
+    el.classList.toggle('is-long', t.length > 5);
 }
 /** อัปเดตเฉพาะตัวเลข วงแหวน และปุ่ม (ไม่ render ทั้งหน้า) */
 function prUpdate(buttons) {
@@ -553,7 +559,7 @@ function prUpdate(buttons) {
     const frac = Math.max(0, Math.min(1, rem / total));
     document.querySelectorAll('.pr-ring').forEach(el => { const c = Number(el.getAttribute('stroke-dasharray')); el.setAttribute('stroke-dashoffset', (c * (1 - frac)).toFixed(1)); });
     const hide = prP().hideTime && pm.phase !== 'idle';
-    document.querySelectorAll('[data-pr-time]').forEach(el => { el.textContent = hide ? '' : prFmt(rem); el.classList.toggle('pr-hidden', hide); });
+    document.querySelectorAll('[data-pr-time]').forEach(el => { prTimeSet(el, hide ? '' : prFmt(rem)); el.classList.toggle('pr-hidden', hide); });
     const sub = { idle: prVoiceLenSec() ? 'ตามความยาวเสียงนำ' : '', prep: 'เตรียมกายและใจ', run: '', paused: 'พักชั่วคราว', ending: 'ครบเวลาแล้ว', done: '' }[pm.phase] || '';
     document.querySelectorAll('[data-pr-sub]').forEach(el => { el.textContent = hide && pm.phase === 'run' ? 'กำลังภาวนา' : sub; });
     if (buttons) {
@@ -976,16 +982,25 @@ function prMedHtml() {
         </div>
     </section>`;
 }
+/* 18b12.1: ปุ่มบันทึกเห็นเสมอหลังภาวนา (แถบติดขอบล่างจอ ไม่ต้องเลื่อนหา) · ถ้ายังบันทึกไม่ได้ ให้บอกเหตุผลแทนการซ่อนปุ่ม */
+function prSaveBarHtml(netMin, saved) {
+    const btn = (dis) => `<button type="button" class="pr-btn pr-main pr-savebtn" ${dis ? 'disabled' : 'onclick="prToRecord()"'}>📝 บันทึกการปฏิบัติธรรมในชีวิตประจำวัน</button>`;
+    let h;
+    if (!isStudent()) h = btn(true) + '<p class="pr-muted">ปุ่มนี้ใช้ได้เมื่อเข้าสู่ระบบด้วยบัญชีนักศึกษา — แบบบันทึกปฏิบัติธรรมเป็นของนักศึกษาแต่ละท่าน</p>';
+    else if (netMin < 1) h = btn(true) + '<p class="pr-muted">ภาวนาครบ 1 นาทีขึ้นไป จึงจะบันทึกได้</p>';
+    else if (saved) h = '<span class="pr-ok">✓ ส่งข้อมูลไปที่แบบบันทึกแล้ว</span><button type="button" class="pr-btn" onclick="prToRecord(true)">เปิดแบบบันทึกอีกครั้ง</button>';
+    else h = btn(false);
+    return `<div class="pr-savebar" role="group" aria-label="บันทึกการภาวนา">${h}</div>`;
+}
 function prDoneHtml() {
     const r = pm.result, cfg = prCfg(), netMin = Math.floor(r.netMs / 60000), netSec = Math.floor(r.netMs / 1000) % 60;
     const t = d => new Date(d).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
     const saved = prSavedMed(r.id);
-    const canSave = isStudent() && netMin >= 1;
     const anim = pm.bloomShown !== r.id; pm.bloomShown = r.id; // ภาพบัวบานเล่นครั้งเดียวต่อการภาวนาหนึ่งครั้ง
     const a = r.after || {}, b4 = prStatesText(r.before);
     return `<section class="pr-med pr-done${anim ? ' pr-anim' : ''}">
         <div class="pr-tree" role="img" aria-label="ดอกบัวกำลังเบ่งบาน"><span class="pr-bud"></span><span class="pr-bloom"></span></div>
-        ${cfg.messages.thanks.map((m, i) => i === 0 ? `<h2 class="pr-h">${esc(m)}</h2>` : `<p class="pr-lead">${esc(m)}</p>`).join('')}
+        ${cfg.messages.thanks.map((m, i) => i === 0 ? `<h2 class="pr-h">${esc(m)}</h2>` : `<p class="pr-thanks">${esc(m)}</p>`).join('')}
         <div class="pr-card pr-sum">
             <div><span>วันที่</span><b>${typeof formatThaiDate === 'function' ? formatThaiDate(r.date) : r.date}</b></div>
             <div><span>เวลาเริ่ม – สิ้นสุด</span><b>${t(r.start)} – ${t(r.end)}</b></div>
@@ -1002,12 +1017,11 @@ function prDoneHtml() {
             <label class="pr-lbl pr-chk-l">สิ่งที่ได้เรียนรู้จากการภาวนา<textarea class="pr-in" id="pr-af-learn" rows="2" maxlength="1000" oninput="prAfterSave()">${esc(a.learn || '')}</textarea></label>
             <div class="pr-cmp" id="pr-cmp">${prCmpHtml(r)}</div>
         </div>
+        ${prSaveBarHtml(netMin, saved)}
         <div class="pr-ctl">
-            ${canSave ? (saved ? `<span class="pr-ok">✓ ส่งข้อมูลไปที่แบบบันทึกแล้ว</span><button type="button" class="pr-btn" onclick="prToRecord(true)">เปิดแบบบันทึกอีกครั้ง</button>` : `<button type="button" class="pr-btn pr-main" onclick="prToRecord()">📝 บันทึกการปฏิบัติธรรมในชีวิตประจำวัน</button>`) : ''}
             <button type="button" class="pr-btn" onclick="prAgain()">ภาวนาอีกครั้ง</button>
             <button type="button" class="pr-btn" onclick="prBack()">กลับสู่ห้องภาวนา</button>
         </div>
-        ${isStudent() && netMin < 1 ? '<p class="pr-muted">ระยะเวลาน้อยกว่า 1 นาที จึงยังไม่บันทึกเป็นชั่วโมงปฏิบัติ</p>' : ''}
         ${isStudent() ? '<p class="pr-muted">ระบบไม่นับชั่วโมงจากการเปิดตัวจับเวลา — ชั่วโมงจะนับเมื่อท่านตรวจและกดบันทึกในแบบบันทึกการปฏิบัติธรรมประจำวัน (เมนู 6 ส่วนที่ 3) เท่านั้น</p>' : ''}
     </section>`;
 }

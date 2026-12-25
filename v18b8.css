@@ -13,9 +13,8 @@
 .v8-end { color: #8A2E1F !important; }
 .v8-onair { font-size: .85rem; color: #4E6A5F; margin-left: auto; }
 .v8-prevlab { margin: .2rem 0 .4rem; font-weight: 700; color: #2F5B43; display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
-.v8-prev { border-radius: 1rem; overflow: hidden; border: 1px solid #E3DDCB; width: 640px; height: 360px; max-width: 100%; }
+.v8-prev { border-radius: 1rem; overflow: hidden; border: 1px solid #E3DDCB; width: min(640px, 100%); aspect-ratio: 16 / 9; }
 .v8-prev iframe { width: 1280px; height: 720px; border: 0; transform: scale(.5); transform-origin: 0 0; background: #FBF7EC; }
-@media (max-width: 760px) { .v8-prev { width: 320px; height: 180px; } .v8-prev iframe { transform: scale(.25); } }
 #v8-tool h3 { font-size: 1.1rem; font-weight: 800; color: #1F5A3A; margin-bottom: .4rem; }
 .v8-grid { display: grid; gap: 1.2rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1100px) { .v8-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
@@ -90,3 +89,18 @@ body:has(#mf-root .mf-card) #sync-badge, body:has(#mf-root .mf-card) #ol-count {
   #ol-count span { display: none; } /* มือถือแสดงเฉพาะ "🟢 ออนไลน์ N คน" */
 }
 #vocp-trial-badge { position: static !important; display: block; width: 100%; text-align: center; border-radius: 0 !important; box-shadow: none !important; padding: 3px 8px !important; font-size: 11px !important; opacity: 1 !important; }
+/* 18b12.1: จอแคบมาก (320–359px) ชื่อระบบไม่ชนไอคอนแจ้งเตือน */
+@media (max-width: 359px) { .vp-branch { display: none; } .vp-brand { flex: 1 1 0; } .vp-brand b { font-size: .78rem; } .vp-brand span { font-size: .62rem; } }
+/* 18b12.1: หน้าควบคุมห้องเรียนสดไม่ล้นแนวนอน (ตารางเลื่อนในกรอบของตัวเอง) · ปุ่มกดสะดวก */
+.lc-wrap, .lc-roster, .v8-panel, .v8-form, .v8-form label, .v8-row { grid-template-columns: minmax(0, 1fr); }
+.v8-form.v8-2 { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
+.v8-form .v8-chk { grid-template-columns: auto minmax(0, 1fr); }
+.lc-wrap > *, .lc-roster > *, .v8-grid > *, .v8-panel > * { min-width: 0; }
+.lc-wrap select, .v8-panel select, .v8-panel input, .v8-panel textarea { max-width: 100%; min-width: 0; }
+.v8-form select, .v8-form input:not([type=checkbox]), .v8-form textarea, .v8-row select { width: 100%; }
+.v8-panel h3, .v8-panel p, .v8-qs { overflow-wrap: anywhere; }
+.v8-form > .v8-pri { min-height: 44px; padding: .55rem 1rem; border-radius: 99px; font-weight: 700; }
+.v8-words button { min-width: 32px; min-height: 32px; }
+@media (max-width: 700px) { .v8-bar { grid-template-columns: minmax(0, 1fr) auto auto; gap: .2rem .6rem; } .v8-bar .v8-bt { grid-column: 1 / -1; grid-row: 2; } .v8-panel { padding: .8rem; } .v8-onair { margin-left: 0; } .v8-tools { grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); } }
+@media (min-width: 360px) and (max-width: 385px) { .vp-brand b { font-size: .87rem; } .vp-brand span { font-size: .72rem; } }
+@media (max-width: 335px) { .vp-brand b { font-size: .66rem; } .vp-brand span { font-size: .55rem; } }
